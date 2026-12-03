@@ -9,6 +9,8 @@
   --field-line: #c5d0c8;
   --spruce: #1f5c45;
   --spruce-deep: #143d2e;
+  --mark-table: #1c1c1c;
+  --mark-seat: #b5a090;
   --danger: #8a2f2f;
   --focus: #2a7a5a;
   --shadow: color-mix(in srgb, var(--ink) 8%, transparent);
@@ -25,6 +27,8 @@
   --field-line: #2c3b34;
   --spruce: #6fbf9a;
   --spruce-deep: #9fd9bd;
+  --mark-table: #3a342f;
+  --mark-seat: #b5a090;
   --danger: #e07a7a;
   --focus: #7dcfb0;
   --shadow: color-mix(in srgb, black 35%, transparent);
@@ -819,34 +823,32 @@ input[type="file"] {
   width: min(100%, 22rem);
   height: auto;
   display: block;
-  color: var(--spruce);
 }
 
 .table-mark.mark {
   width: 1.85rem;
 }
 
-.table-mark .table-shadow,
+.table-mark .chair {
+  fill: var(--mark-seat);
+}
+
+.table-mark .table-top {
+  fill: var(--mark-table);
+}
+
 .seat-table .table-shadow {
   fill: color-mix(in srgb, var(--spruce) 18%, transparent);
 }
 
-.table-mark .chair {
-  fill: currentColor;
-  opacity: 0.4;
-}
-
-.table-mark .table-side,
 .seat-table .table-side {
   fill: var(--spruce-deep);
 }
 
-.table-mark .table-top,
 .seat-table .table-top {
   fill: var(--spruce);
 }
 
-.table-mark .table-inlay,
 .seat-table .table-inlay {
   fill: none;
   stroke: color-mix(in srgb, var(--paper) 70%, white);
