@@ -48,6 +48,7 @@ import {
   newFileId,
   sortFiles,
 } from "./files";
+import { canHandTableTo } from "./permissions";
 import {
   buildPresence,
   filterPresent,
@@ -137,6 +138,7 @@ export type Backend = {
   joinWithCode(code: string): Promise<{ tableId: string; member: MemberDoc }>;
   joinTable(tableId: string): Promise<MemberDoc>;
   removeMember(tableId: string, uid: string): Promise<void>;
+  transferOwnership(tableId: string, nextOwnerUid: string): Promise<void>;
   leaveTable(tableId: string): Promise<void>;
   touchPresence(tableId: string, displayName: string): Promise<void>;
   clearPresence(tableId: string): Promise<void>;
@@ -505,7 +507,10 @@ async function ensureTableJoinCode(
     const codeSnap = await getDoc(doc(store, "joinCodes", next.joinCode));
     if (!codeSnap.exists()) {
       await syncJoinCodeDoc(store, next);
-    } else if (codeSnap.data()?.archived !== next.archived) {
+    } else if (
+      codeSnap.data()?.archived !== next.archived ||
+      codeSnap.data()?.ownerId !== next.ownerId
+    ) {
       await syncJoinCodeDoc(store, next);
     }
     return next;
@@ -607,6 +612,9 @@ function notConfiguredBackend(): Backend {
       return undefined as never;
     },
     async removeMember() {
+      missing();
+    },
+    async transferOwnership() {
       missing();
     },
     async leaveTable() {
@@ -1345,13 +1353,66 @@ export function createBackend(): Backend {
         throw friendly(error);
       }
     },
+    async transferOwnership(tableId, nextOwnerUid) {
+      try {
+        const user = requireUser();
+        const { db: store } = services();
+        const targetUid = cleanUid(nextOwnerUid);
+        const opened = await this.openTable(tableId);
+        if (!canHandTableTo(user.uid, opened.table, targetUid, opened.members)) {
+          throw new Error("Only the owner can hand this table to someone already seated.");
+        }
+        const named = opened.members.find((member) => member.uid === targetUid);
+        await runTransaction(store, async (tx) => {
+          const tableRef = doc(store, "tables", tableId.trim());
+          const tableSnap = await tx.get(tableRef);
+          if (!tableSnap.exists()) throw new Error("That table could not be found.");
+          const table = readTable(tableSnap.id, tableSnap.data());
+          if (!canHandTableTo(user.uid, table, targetUid, named ? [named] : [])) {
+            throw new Error("Only the owner can hand this table to someone already seated.");
+          }
+          const nextRef = doc(store, "tables", table.id, "members", targetUid);
+          const selfRef = doc(store, "tables", table.id, "members", user.uid);
+          const nextSnap = await tx.get(nextRef);
+          const selfSnap = await tx.get(selfRef);
+          if (!nextSnap.exists() || !selfSnap.exists()) {
+            throw new Error("That member is not at this table.");
+          }
+          const nextMember = readMember(nextSnap.id, nextSnap.data());
+          const selfMember = readMember(selfSnap.id, selfSnap.data());
+          if (nextMember.role !== "member" || selfMember.role !== "owner") {
+            throw new Error("Only the owner can hand this table to someone already seated.");
+          }
+          tx.update(tableRef, tablePayload({ ...table, ownerId: targetUid }));
+          tx.update(nextRef, memberPayload({ ...nextMember, role: "owner" }));
+          tx.update(selfRef, memberPayload({ ...selfMember, role: "member" }));
+          writeActivityInTx(
+            tx,
+            store,
+            table.id,
+            buildActivity({
+              type: "ownership",
+              actorId: user.uid,
+              actorName: selfMember.displayName,
+              summary: `${selfMember.displayName} made ${nextMember.displayName} the owner.`,
+            }),
+          );
+        });
+        const fresh = await readTableFresh(store, tableId.trim());
+        if (fresh?.table.joinCode) {
+          await syncJoinCodeDoc(store, fresh.table);
+        }
+      } catch (error) {
+        throw friendly(error);
+      }
+    },
     async leaveTable(tableId) {
       try {
         const user = requireUser();
         const { db: store } = services();
         const opened = await this.openTable(tableId);
         if (opened.table.ownerId === user.uid) {
-          throw new Error("The owner cannot leave. Delete the table, or transfer ownership in a later version.");
+          throw new Error("The owner cannot leave. Hand the table to another member first, or delete it.");
         }
         await writeActivity(
           store,
@@ -1374,7 +1435,7 @@ export function createBackend(): Backend {
           if (!tableSnap.exists()) throw new Error("That table could not be found.");
           const table = readTable(tableSnap.id, tableSnap.data());
           if (table.ownerId === user.uid) {
-            throw new Error("The owner cannot leave. Delete the table, or transfer ownership in a later version.");
+            throw new Error("The owner cannot leave. Hand the table to another member first, or delete it.");
           }
           const memberRef = doc(store, "tables", table.id, "members", user.uid);
           const memberSnap = await tx.get(memberRef);

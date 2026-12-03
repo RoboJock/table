@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   canChangeOwnerId,
+  canHandTableTo,
   canPromoteToOwner,
   canUpdateSeatNote,
   signedOutCanRead,
@@ -36,12 +37,20 @@ describe("permission brief deny cases", () => {
   });
 
   it("denies changing ownerId or self-promotion", () => {
-    assert.equal(canChangeOwnerId("member2", table, "member2"), false);
-    assert.equal(canChangeOwnerId("owner1", table, "owner1"), true);
-    assert.equal(
-      canPromoteToOwner("member2", members[1], "owner"),
-      false,
-    );
+    assert.equal(canChangeOwnerId("member2", table, "member2", members), false);
+    assert.equal(canChangeOwnerId("owner1", table, "owner1", members), true);
+    assert.equal(canPromoteToOwner("member2", members[1], "owner"), false);
+    assert.equal(canPromoteToOwner("member2", members[1], "owner", table), false);
+  });
+
+  it("lets the owner hand the table to a seated member", () => {
+    assert.equal(canHandTableTo("owner1", table, "member2", members), true);
+    assert.equal(canHandTableTo("member2", table, "member2", members), false);
+    assert.equal(canHandTableTo("owner1", table, "owner1", members), false);
+    assert.equal(canHandTableTo("owner1", table, "missing", members), false);
+    assert.equal(canChangeOwnerId("owner1", table, "member2", members), true);
+    assert.equal(canPromoteToOwner("owner1", members[1], "owner", table), true);
+    assert.equal(canPromoteToOwner("owner1", members[0], "owner", table), true);
   });
 
   it("denies signed-out reads", () => {

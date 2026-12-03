@@ -67,7 +67,7 @@ export function LoginForm() {
       <section className="panel stack login-card">
         <h2>{mode === "create" ? "Create an account" : "Sign in"}</h2>
         <p className="muted">
-          Table needs a signed-in account. There is no guest shelf here — membership is the point.
+          Round needs a signed-in account. There is no guest shelf here — membership is the point.
         </p>
         {!backend.configured ? (
           <p className="status" role="status">

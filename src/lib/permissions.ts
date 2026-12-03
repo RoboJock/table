@@ -20,25 +20,40 @@ export function canUpdateSeatNote(
   return viewerUid === targetUid;
 }
 
+/** The current owner may hand the table to someone who is already a member. */
+export function canHandTableTo(
+  viewerUid: string,
+  table: TableDoc,
+  nextOwnerId: string,
+  members: MemberDoc[],
+): boolean {
+  if (viewerUid !== table.ownerId) return false;
+  if (!nextOwnerId || nextOwnerId === table.ownerId) return false;
+  return members.some((member) => member.uid === nextOwnerId && member.role === "member");
+}
+
 export function canChangeOwnerId(
   viewerUid: string,
   table: TableDoc,
   nextOwnerId: string,
+  members: MemberDoc[] = [],
 ): boolean {
   if (nextOwnerId === table.ownerId) return true;
-  return false;
+  return canHandTableTo(viewerUid, table, nextOwnerId, members);
 }
 
 export function canPromoteToOwner(
   viewerUid: string,
   member: MemberDoc,
   nextRole: MemberRole,
+  table?: TableDoc,
 ): boolean {
   if (nextRole === member.role) return true;
   if (viewerUid === member.uid && member.role === "member" && nextRole === "owner") {
     return false;
   }
-  return false;
+  if (!table || nextRole !== "owner") return false;
+  return canHandTableTo(viewerUid, table, member.uid, [member]);
 }
 
 export function signedOutCanRead(): boolean {

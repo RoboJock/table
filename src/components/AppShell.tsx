@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { createBackend, type Backend } from "../lib/backend";
 import { connectionMessage, type ConnectionState } from "../lib/offline";
 import type { AppUser } from "../lib/types";
+import { TableMark } from "./TableMark";
 
 type Ctx = {
   backend: Backend;
@@ -51,7 +52,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="app">
         <header className="topbar">
           <Link className="brand" href="/">
-            <span>Table</span>
+            <TableMark size="mark" />
+            <span>Round</span>
           </Link>
           <nav>
             <button

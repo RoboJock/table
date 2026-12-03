@@ -213,7 +213,7 @@ service cloud.firestore {
     function activityTypeOk(value) {
       return value in [
         'created', 'joined', 'left', 'removed', 'notice', 'settings',
-        'code_rotated', 'archived', 'restored'
+        'code_rotated', 'archived', 'restored', 'ownership'
       ];
     }
 
@@ -240,6 +240,51 @@ service cloud.firestore {
           request.resource.data.memberCount == resource.data.memberCount
           || request.resource.data.memberCount == resource.data.memberCount + 1
           || request.resource.data.memberCount == resource.data.memberCount - 1
+        );
+    }
+
+    // Current owner hands the table to someone who is already a member.
+    // Other fields stay put. get() sees the target's role before this write.
+    function ownerTransferOk(tableId) {
+      return signedIn()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId is string
+        && request.resource.data.ownerId != resource.data.ownerId
+        && request.resource.data.ownerId.size() > 0
+        && exists(/databases/$(database)/documents/tables/$(tableId)/members/$(request.resource.data.ownerId))
+        && get(/databases/$(database)/documents/tables/$(tableId)/members/$(request.resource.data.ownerId)).data.role == 'member'
+        && request.resource.data.name == resource.data.name
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.seatLimit == resource.data.seatLimit
+        && request.resource.data.joinPolicy == resource.data.joinPolicy
+        && request.resource.data.joinCode == resource.data.joinCode
+        && request.resource.data.memberCount == resource.data.memberCount
+        && request.resource.data.archived == resource.data.archived
+        && request.resource.data.archivedAt == resource.data.archivedAt
+        && tableDataOk(request.resource.data);
+    }
+
+    // Same transaction as ownerTransferOk: promote the chosen member, demote the caller.
+    function ownerHandsOffRoleOk(tableId) {
+      return isOwner(tableId)
+        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'joinedAt'])
+        && request.resource.data.displayName == resource.data.displayName
+        && request.resource.data.seatNote == resource.data.seatNote
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.noticesMuted == resource.data.noticesMuted
+        && request.resource.data.joinedAt == resource.data.joinedAt
+        && request.resource.data.role in ['owner', 'member']
+        && (
+          (
+            request.auth.uid != resource.id
+            && resource.data.role == 'member'
+            && request.resource.data.role == 'owner'
+          )
+          || (
+            request.auth.uid == resource.id
+            && resource.data.role == 'owner'
+            && request.resource.data.role == 'member'
+          )
         );
     }
 
@@ -302,6 +347,62 @@ service cloud.firestore {
           == code;
     }
 
+    // After a hand-off commits, the previous owner refreshes the code record once.
+    // The code document still names them; the table document already names the new owner.
+    function joinCodeOwnerHandoffOk(code) {
+      return request.resource.data.keys().hasOnly([
+          'tableId', 'name', 'seatLimit', 'memberCount', 'joinPolicy', 'ownerId', 'archived'
+        ])
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId != resource.data.ownerId
+        && request.resource.data.tableId == resource.data.tableId
+        && nameOk(request.resource.data.name)
+        && seatLimitOk(request.resource.data.seatLimit)
+        && memberCountOk(request.resource.data.memberCount)
+        && joinPolicyOk(request.resource.data.joinPolicy)
+        && request.resource.data.archived is bool
+        && get(/databases/$(database)/documents/tables/$(resource.data.tableId)).data.ownerId
+          == request.resource.data.ownerId
+        && get(/databases/$(database)/documents/tables/$(resource.data.tableId)).data.joinCode == code
+        && get(/databases/$(database)/documents/tables/$(resource.data.tableId)).data.name
+          == request.resource.data.name
+        && get(/databases/$(database)/documents/tables/$(resource.data.tableId)).data.seatLimit
+          == request.resource.data.seatLimit
+        && get(/databases/$(database)/documents/tables/$(resource.data.tableId)).data.memberCount
+          == request.resource.data.memberCount
+        && get(/databases/$(database)/documents/tables/$(resource.data.tableId)).data.joinPolicy
+          == request.resource.data.joinPolicy
+        && get(/databases/$(database)/documents/tables/$(resource.data.tableId)).data.archived
+          == request.resource.data.archived;
+    }
+
+    // The new owner can correct a code record that still names the previous owner.
+    function joinCodeClaimByNewOwnerOk(code) {
+      return request.resource.data.keys().hasOnly([
+          'tableId', 'name', 'seatLimit', 'memberCount', 'joinPolicy', 'ownerId', 'archived'
+        ])
+        && request.resource.data.tableId == resource.data.tableId
+        && request.resource.data.ownerId == request.auth.uid
+        && nameOk(request.resource.data.name)
+        && seatLimitOk(request.resource.data.seatLimit)
+        && memberCountOk(request.resource.data.memberCount)
+        && joinPolicyOk(request.resource.data.joinPolicy)
+        && request.resource.data.archived is bool
+        && get(/databases/$(database)/documents/tables/$(resource.data.tableId)).data.ownerId
+          == request.auth.uid
+        && get(/databases/$(database)/documents/tables/$(resource.data.tableId)).data.joinCode == code
+        && get(/databases/$(database)/documents/tables/$(resource.data.tableId)).data.name
+          == request.resource.data.name
+        && get(/databases/$(database)/documents/tables/$(resource.data.tableId)).data.seatLimit
+          == request.resource.data.seatLimit
+        && get(/databases/$(database)/documents/tables/$(resource.data.tableId)).data.memberCount
+          == request.resource.data.memberCount
+        && get(/databases/$(database)/documents/tables/$(resource.data.tableId)).data.joinPolicy
+          == request.resource.data.joinPolicy
+        && get(/databases/$(database)/documents/tables/$(resource.data.tableId)).data.archived
+          == request.resource.data.archived;
+    }
+
     match /joinCodes/{code} {
       // Knowing the code is the gate; signed-in people may look one up by id.
       allow read: if signedIn() && joinCodeOk(code);
@@ -318,6 +419,8 @@ service cloud.firestore {
             && request.resource.data.ownerId == resource.data.ownerId
           )
           || joinCodeCountSyncOk(code)
+          || joinCodeOwnerHandoffOk(code)
+          || joinCodeClaimByNewOwnerOk(code)
         );
 
       allow delete: if signedIn()
@@ -342,7 +445,7 @@ service cloud.firestore {
         && request.resource.data.archived == false
         && request.resource.data.archivedAt == 0;
 
-      allow update: if ownerTableUpdateOk(tableId) || memberCountBumpOk();
+      allow update: if ownerTableUpdateOk(tableId) || memberCountBumpOk() || ownerTransferOk(tableId);
 
       allow delete: if isOwner(tableId);
 
@@ -352,7 +455,8 @@ service cloud.firestore {
 
         allow create: if signedIn() && memberCreateOk(tableId, uid);
 
-        allow update: if isMember(tableId) && memberSelfUpdateOk();
+        allow update: if (isMember(tableId) && memberSelfUpdateOk())
+          || ownerHandsOffRoleOk(tableId);
 
         allow delete: if isOwner(tableId)
           || (signedIn() && request.auth.uid == uid);

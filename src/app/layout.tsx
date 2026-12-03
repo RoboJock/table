@@ -8,8 +8,8 @@ const display = Fraunces({ subsets: ["latin"], variable: "--font-display" });
 const body = Figtree({ subsets: ["latin"], variable: "--font-body" });
 
 export const metadata: Metadata = {
-  title: "Table",
-  description: "A shared table for a small group, with membership rules.",
+  title: "Round",
+  description: "Sit down with a small group.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -7,6 +7,7 @@ import { joinPolicyLabel, partitionOwnedTables, readRecentTableIds, seatsRemaini
 import type { JoinCodeDoc, JoinPolicy, TableDoc } from "../lib/types";
 import { useTableApp } from "./AppShell";
 import { Fold } from "./Fold";
+import { TableMark } from "./TableMark";
 
 export function Home() {
   const { backend, user, ready } = useTableApp();
@@ -20,6 +21,7 @@ export function Home() {
   const [recent, setRecent] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [homeAction, setHomeAction] = useState<"create" | "join" | null>(null);
 
   async function refreshOwned() {
     if (!user) return;
@@ -44,12 +46,10 @@ export function Home() {
 
   if (!user) {
     return (
-      <section className="hero panel">
-        <h1>A shared table for a small group</h1>
-        <p className="lede">
-          Create a table with a seat limit, share a join code, and watch the room update live as
-          people sit down.
-        </p>
+      <section className="landing">
+        <TableMark />
+        <h1>Round</h1>
+        <p className="lede">Sit down with a small group.</p>
         <Link className="button" href="/login">
           Sign in to start
         </Link>
@@ -129,13 +129,36 @@ export function Home() {
       : 0;
 
   return (
-    <div className="stack compact-page">
-      <section className="hero panel home-compact">
-        <h1>Your tables</h1>
-        <p className="lede">Signed in as {user.name}. Share a table’s join code when you want people in.</p>
+    <div className="home stack">
+      <section className="landing signed-in">
+        <TableMark size="hero" />
+        <div>
+          <h1>Your tables</h1>
+          <p className="lede">Signed in as {user.name}. Share a table’s join code when you want people in.</p>
+        </div>
       </section>
 
-      <Fold title="Create a table" summary="Name, seats, and who can sit" defaultOpen>
+      <div className="row home-actions">
+        <button
+          type="button"
+          className={homeAction === "create" ? "" : "secondary"}
+          aria-expanded={homeAction === "create"}
+          onClick={() => setHomeAction((current) => (current === "create" ? null : "create"))}
+        >
+          Create a table
+        </button>
+        <button
+          type="button"
+          className={homeAction === "join" ? "" : "secondary"}
+          aria-expanded={homeAction === "join"}
+          onClick={() => setHomeAction((current) => (current === "join" ? null : "join"))}
+        >
+          Join with a code
+        </button>
+      </div>
+
+      {homeAction === "create" ? (
+      <section className="panel stack">
         <form className="stack" onSubmit={(event) => void createTable(event)}>
           <div className="field-pair">
             <label>
@@ -193,9 +216,11 @@ export function Home() {
             </button>
           </div>
         </form>
-      </Fold>
+      </section>
+      ) : null}
 
-      <Fold title="Join with a code" summary="Enter a 6-character code">
+      {homeAction === "join" ? (
+      <section className="panel stack">
         <p className="muted">
           Enter the 6-character code from the table owner. If you already belong, you go straight in.
         </p>
@@ -248,7 +273,8 @@ export function Home() {
             </ul>
           </div>
         ) : null}
-      </Fold>
+      </section>
+      ) : null}
 
       <section className="panel owned-block">
         <h2>Tables you own</h2>

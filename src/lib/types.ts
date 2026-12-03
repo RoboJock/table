@@ -69,7 +69,8 @@ export type ActivityType =
   | "settings"
   | "code_rotated"
   | "archived"
-  | "restored";
+  | "restored"
+  | "ownership";
 
 export type ActivityDoc = {
   id: string;
