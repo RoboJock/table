@@ -51,6 +51,7 @@ export function TableRoom() {
   const [message, setMessage] = useState("");
   const [live, setLive] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [roomTab, setRoomTab] = useState<"chat" | "people" | "notices" | "more">("chat");
 
   useEffect(() => {
     if (!ready || !user || !tableId) return;
@@ -147,11 +148,6 @@ export function TableRoom() {
   const recipientReady = members.filter((member) => member.email.trim() && !member.noticesMuted).length;
   const hereSummary =
     presence.length === 0 ? "No one yet" : presence.map((person) => person.displayName).join(", ");
-  const lastMessage = messages[messages.length - 1];
-  const chatSummary =
-    messages.length === 0
-      ? "No messages yet"
-      : `${messages.length} message${messages.length === 1 ? "" : "s"}${lastMessage ? ` · last from ${lastMessage.authorName}` : ""}`;
   const activitySummary = activity[0]?.summary || "Nothing yet";
   const seatSummary = `${displayName || me.displayName} · reminders ${noticesMuted ? "off" : "on"}`;
   const noticeSummary =
@@ -218,13 +214,34 @@ export function TableRoom() {
         </p>
       ) : null}
 
-      <div className="room-grid">
-        <div className="room-col">
+      <div className="room-tabs" role="tablist" aria-label="Table sections">
+        {(
+          [
+            ["chat", "Chat"],
+            ["people", "People"],
+            ["notices", "Notices"],
+            ["more", "More"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={roomTab === id}
+            className={roomTab === id ? "on" : ""}
+            onClick={() => setRoomTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="room-panel" data-show={roomTab}>
           {me.role === "owner" ? (
             <Fold
+              tab="more"
               title="Settings"
               summary={`${table.name} · ${table.seatLimit} seats · ${joinPolicyLabel(table.joinPolicy)}`}
-              defaultOpen
             >
               <form
                 className="stack"
@@ -302,22 +319,8 @@ export function TableRoom() {
             </Fold>
           ) : null}
 
-          <Fold title="Here now" summary={hereSummary}>
-            <p className="muted">{presenceLabel(presence.length)}</p>
-            {presence.length > 0 ? (
-              <ul className="presence-list">
-                {presence.map((person) => (
-                  <li key={person.uid}>
-                    <span>{person.displayName}</span>
-                    {person.uid === me.uid ? <span className="muted">you</span> : null}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </Fold>
-
-          <Fold title="Chat" summary={chatSummary}>
-            <p className="muted">Leave a note for everyone at this table.</p>
+          <section className="panel stack" data-tab="chat">
+            <p className="muted">Here now · {hereSummary}</p>
             {messages.length === 0 ? (
               <p className="muted">No messages yet.</p>
             ) : (
@@ -366,13 +369,15 @@ export function TableRoom() {
                   placeholder="Running a few minutes late"
                 />
               </label>
-              <button type="submit" disabled={busy || chatDraft.trim().length === 0}>
-                Send
-              </button>
+              <div className="row">
+                <button type="submit" disabled={busy || chatDraft.trim().length === 0}>
+                  Send
+                </button>
+              </div>
             </form>
-          </Fold>
+          </section>
 
-          <Fold title="What’s happening" summary={activitySummary}>
+          <Fold tab="more" title="What’s happening" summary={activitySummary}>
             <p className="muted">Updates show here as people join, leave, or send notices.</p>
             {activity.length === 0 ? (
               <p className="muted">Nothing yet.</p>
@@ -387,10 +392,7 @@ export function TableRoom() {
               </ul>
             )}
           </Fold>
-        </div>
-
-        <div className="room-col">
-          <Fold title="Your seat" summary={seatSummary}>
+          <Fold tab="people" title="Your seat" summary={seatSummary}>
             <form
               className="stack"
               onSubmit={(event) => {
@@ -460,7 +462,7 @@ export function TableRoom() {
             ) : null}
           </Fold>
 
-          <Fold title="Notices" summary={noticeSummary}>
+          <Fold tab="notices" title="Notices" summary={noticeSummary} defaultOpen>
             <p className="muted">Send out an email reminder for people at this table.</p>
             <p className="muted">
               {recipientReady === 0
@@ -543,7 +545,7 @@ export function TableRoom() {
             )}
           </Fold>
 
-          <Fold title="Files" summary={fileSummary}>
+          <Fold tab="more" title="Files" summary={fileSummary}>
             <p className="muted">
               Upload an image or PDF up to 5 MB. Keep it only for you, open it to the whole table, or share it with
               people you choose.
@@ -732,7 +734,7 @@ export function TableRoom() {
             )}
           </Fold>
 
-          <Fold title="Members" summary={memberSummary}>
+          <Fold tab="people" title="Members" summary={memberSummary} defaultOpen>
             <div className="member-grid">
               {members.map((member) => (
                 <article className="member-card" key={member.uid}>
@@ -765,7 +767,7 @@ export function TableRoom() {
             </div>
           </Fold>
 
-          <Fold title="Export" summary="Download a JSON copy">
+          <Fold tab="more" title="Export" summary="Download a JSON copy">
             <p className="muted">
               Download a JSON copy of this table’s seats, notices, activity, and file list for your records.
             </p>
@@ -786,6 +788,7 @@ export function TableRoom() {
 
           {me.role === "owner" ? (
             <Fold
+              tab="more"
               title="Share"
               summary={table.archived ? "Restore, or delete forever" : "Archive, or delete forever"}
             >
@@ -852,7 +855,6 @@ export function TableRoom() {
               </div>
             </Fold>
           ) : null}
-        </div>
       </div>
     </div>
   );

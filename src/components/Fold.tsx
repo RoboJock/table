@@ -5,11 +5,13 @@ import { useState } from "react";
 export function Fold({
   title,
   summary,
+  tab,
   defaultOpen = false,
   children,
 }: {
   title: string;
   summary: string;
+  tab?: string;
   defaultOpen?: boolean;
   children: React.ReactNode;
 }) {
@@ -17,6 +19,7 @@ export function Fold({
   return (
     <details
       className="fold"
+      data-tab={tab}
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >

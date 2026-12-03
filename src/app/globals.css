@@ -675,11 +675,39 @@ input[type="file"] {
   flex-wrap: wrap;
 }
 
-.room-grid {
+.room-tabs {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.room-tabs button {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid transparent;
+  padding: 0.32rem 0.75rem;
+}
+
+.room-tabs button.on {
+  background: var(--panel);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.room-panel {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-  align-items: start;
+  gap: 0.55rem;
+}
+
+.room-panel > [data-tab] {
+  display: none;
+}
+
+.room-panel[data-show="chat"] > [data-tab="chat"],
+.room-panel[data-show="people"] > [data-tab="people"],
+.room-panel[data-show="notices"] > [data-tab="notices"],
+.room-panel[data-show="more"] > [data-tab="more"] {
+  display: grid;
 }
 
 .room-col {
@@ -794,7 +822,6 @@ input[type="file"] {
     flex-direction: column;
   }
 
-  .room-grid,
   .field-pair,
   .identity {
     grid-template-columns: 1fr;
