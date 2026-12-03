@@ -13,6 +13,7 @@ import {
   cleanSeatLimit,
   cleanSeatNote,
   cleanTableName,
+  keepExistingJoinCode,
   cleanUid,
   joinPolicyLabel,
   memberEmailsForNotice,
@@ -27,6 +28,12 @@ describe("table helpers", () => {
     assert.equal(cleanTableName("  Game night  "), "Game night");
     assert.throws(() => cleanTableName(""));
     assert.throws(() => cleanTableName("x".repeat(41)));
+  });
+
+  it("keeps a saved join code", () => {
+    assert.equal(keepExistingJoinCode("K7MQ2X", "ZZZZZZ"), "K7MQ2X");
+    assert.equal(keepExistingJoinCode("  ", "ZZZZZZ"), "ZZZZZZ");
+    assert.equal(keepExistingJoinCode("", "ZZZZZZ"), "ZZZZZZ");
   });
 
   it("builds table and member payloads without ids", () => {

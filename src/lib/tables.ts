@@ -11,6 +11,12 @@ export function cleanJoinCode(code: string): string {
   return normalized;
 }
 
+/** Keep a code that is already saved. Minting is only for a table that has none. */
+export function keepExistingJoinCode(existing: string, candidate: string): string {
+  const current = existing.trim();
+  return current.length > 0 ? current : candidate;
+}
+
 export function newJoinCode(): string {
   const bytes =
     typeof crypto !== "undefined" && "getRandomValues" in crypto

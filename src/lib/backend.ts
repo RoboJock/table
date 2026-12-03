@@ -14,6 +14,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   getFirestore,
   initializeFirestore,
@@ -65,6 +66,7 @@ import {
   cleanTableName,
   cleanUid,
   joinCodePayload,
+  keepExistingJoinCode,
   memberPayload,
   newJoinCode,
   newTableId,
@@ -465,39 +467,69 @@ async function syncJoinCodeDoc(store: Firestore, table: TableDoc) {
   await setDoc(doc(store, "joinCodes", table.joinCode), joinCodePayload(table));
 }
 
+async function readTableFresh(
+  store: Firestore,
+  tableId: string,
+): Promise<{ table: TableDoc; fromServer: boolean } | null> {
+  const ref = doc(store, "tables", tableId);
+  try {
+    const snap = await getDocFromServer(ref);
+    if (!snap.exists()) return null;
+    return { table: readTable(snap.id, snap.data()), fromServer: true };
+  } catch {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    return { table: readTable(snap.id, snap.data()), fromServer: false };
+  }
+}
+
+const joinCodeMints = new Map<string, Promise<TableDoc>>();
+
 async function ensureTableJoinCode(
   store: Firestore,
   table: TableDoc,
   ownerUid: string,
 ): Promise<TableDoc> {
-  let next = table;
-  // Older tables may predate archived fields; owner backfills once.
-  if (table.ownerId === ownerUid) {
-    const raw = await getDoc(doc(store, "tables", table.id));
-    const data = raw.data() ?? {};
-    if (!("archived" in data) || !("archivedAt" in data)) {
-      next = { ...next, archived: false, archivedAt: 0 };
+  if (table.ownerId !== ownerUid) return table;
+  const freshRead = await readTableFresh(store, table.id);
+  let next = freshRead?.table ?? table;
+  const raw = await getDoc(doc(store, "tables", table.id));
+  const data = raw.data() ?? {};
+  if (!("archived" in data) || !("archivedAt" in data)) {
+    next = { ...next, archived: false, archivedAt: 0 };
+    if (next.joinCode) {
       await updateDoc(doc(store, "tables", table.id), tablePayload(next));
     }
   }
   if (next.joinCode) {
     const codeSnap = await getDoc(doc(store, "joinCodes", next.joinCode));
-    if (!codeSnap.exists() && next.ownerId === ownerUid) {
+    if (!codeSnap.exists()) {
       await syncJoinCodeDoc(store, next);
-    } else if (codeSnap.exists() && next.ownerId === ownerUid) {
-      const codeData = codeSnap.data();
-      if (codeData.archived !== next.archived) {
-        await syncJoinCodeDoc(store, next);
-      }
+    } else if (codeSnap.data()?.archived !== next.archived) {
+      await syncJoinCodeDoc(store, next);
     }
     return next;
   }
-  if (next.ownerId !== ownerUid) return next;
-  const code = await allocateJoinCode(store);
-  next = { ...next, joinCode: code };
-  await updateDoc(doc(store, "tables", next.id), tablePayload(next));
-  await syncJoinCodeDoc(store, next);
-  return next;
+  const inflight = joinCodeMints.get(table.id);
+  if (inflight) return inflight;
+  const mint = (async () => {
+    const againRead = await readTableFresh(store, table.id);
+    const again = againRead?.table ?? next;
+    if (again.joinCode || !againRead?.fromServer) return again;
+    const minted = {
+      ...again,
+      joinCode: keepExistingJoinCode(again.joinCode, await allocateJoinCode(store)),
+    };
+    await updateDoc(doc(store, "tables", minted.id), tablePayload(minted));
+    await syncJoinCodeDoc(store, minted);
+    return minted;
+  })();
+  joinCodeMints.set(table.id, mint);
+  try {
+    return await mint;
+  } finally {
+    joinCodeMints.delete(table.id);
+  }
 }
 
 function notConfiguredBackend(): Backend {
@@ -792,6 +824,7 @@ export function createBackend(): Backend {
         };
         let heartbeatTimer: number | undefined;
         let presenceName = user.displayName?.trim() || "Member";
+        let ensuredJoinCode = false;
 
         const publish = () => {
           if (
@@ -848,12 +881,30 @@ export function createBackend(): Backend {
                 return;
               }
               table = readTable(snap.id, snap.data());
-              void ensureTableJoinCode(store, table, user.uid)
-                .then((ensured) => {
-                  table = ensured;
-                  publish();
-                })
-                .catch(() => publish());
+              publish();
+              if (!ensuredJoinCode && table.ownerId === user.uid) {
+                ensuredJoinCode = true;
+                void ensureTableJoinCode(store, table, user.uid)
+                  .then((ensured) => {
+                    if (!table) return;
+                    if (table.joinCode && table.joinCode !== ensured.joinCode) return;
+                    if (
+                      table.joinCode === ensured.joinCode &&
+                      table.archived === ensured.archived &&
+                      table.archivedAt === ensured.archivedAt
+                    ) {
+                      return;
+                    }
+                    table = {
+                      ...table,
+                      joinCode: ensured.joinCode,
+                      archived: ensured.archived,
+                      archivedAt: ensured.archivedAt,
+                    };
+                    publish();
+                  })
+                  .catch(() => undefined);
+              }
             },
             (error) => listener(null, friendly(error)),
           ),
@@ -1044,13 +1095,16 @@ export function createBackend(): Backend {
         }
         const nextCode = await allocateJoinCode(store, opened.table.joinCode);
         const next = { ...opened.table, joinCode: nextCode };
-        const batch = writeBatch(store);
-        batch.update(doc(store, "tables", opened.table.id), tablePayload(next));
-        if (opened.table.joinCode) {
-          batch.delete(doc(store, "joinCodes", opened.table.joinCode));
+        // The code record can only be created after the table document points at it.
+        await updateDoc(doc(store, "tables", opened.table.id), tablePayload(next));
+        await setDoc(doc(store, "joinCodes", nextCode), joinCodePayload(next));
+        if (opened.table.joinCode && opened.table.joinCode !== nextCode) {
+          try {
+            await deleteDoc(doc(store, "joinCodes", opened.table.joinCode));
+          } catch {
+            // The old code record may already be gone.
+          }
         }
-        batch.set(doc(store, "joinCodes", nextCode), joinCodePayload(next));
-        await batch.commit();
         await writeActivity(
           store,
           opened.table.id,
