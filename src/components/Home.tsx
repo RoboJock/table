@@ -17,13 +17,13 @@ function HomeIntro({ signedIn }: { signedIn: boolean }) {
       <h1>Round</h1>
       <p className="lede">Sit down with a small group.</p>
       <ul className="intro-lines">
-        <li>Start a table and choose the seats.</li>
-        <li>Invite a friend, or hand them the code.</li>
-        <li>Sit down and talk.</li>
+        <li>Open up a table for your group.</li>
+        <li>Invite by email, or code.</li>
+        {signedIn ? null : <li>Sign in to begin.</li>}
       </ul>
       {signedIn ? null : (
         <Link className="button" href="/login?mode=signin">
-          Sign in to start
+          Sign In
         </Link>
       )}
     </section>
