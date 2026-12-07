@@ -1014,13 +1014,48 @@ input[type="file"] {
 }
 
 .seat-count {
-  justify-content: center;
+  display: flex;
   align-items: center;
+  gap: 0.55rem;
 }
 
-.seat-count .mono {
-  min-width: 1.5rem;
+.seat-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 88%, var(--paper));
+}
+
+.seat-stepper button {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+}
+
+.seat-stepper button:disabled {
+  opacity: 0.4;
+}
+
+.seat-stepper input {
+  width: 2.6rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
   text-align: center;
+  padding: 0;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.seat-stepper input::-webkit-outer-spin-button,
+.seat-stepper input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .seat-map {

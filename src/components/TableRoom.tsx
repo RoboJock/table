@@ -158,12 +158,30 @@ export function TableRoom() {
   }
 
   function changeSeats(next: number) {
-    if (!table) return;
-    const added = next > table.seatLimit;
+    if (!table || next === table.seatLimit) return;
     void run(async () => {
       await backend.updateTableSettings(table.id, table.name, next, table.joinPolicy);
       setSeatLimit(String(next));
-    }, added ? "Added a seat." : "Removed a seat.");
+    }, "Seats saved.");
+  }
+
+  function commitSeatField() {
+    if (!table) return;
+    const next = Number(seatLimit);
+    if (seatLimit.trim() === "" || !Number.isInteger(next)) {
+      setSeatLimit(String(table.seatLimit));
+      setMessage("Choose a seat limit between 1 and 40.");
+      return;
+    }
+    if (next === table.seatLimit) return;
+    changeSeats(next);
+  }
+
+  function stepSeats(delta: number) {
+    if (!table) return;
+    const typed = Number(seatLimit);
+    const base = Number.isInteger(typed) ? typed : table.seatLimit;
+    changeSeats(base + delta);
   }
 
   const seated = sortMembers(members);
@@ -206,26 +224,48 @@ export function TableRoom() {
         <div className="room-focus">
           <SeatMap places={places} selectedUid={selected?.uid ?? null} onSelect={setSelectedUid} />
           {me.role === "owner" && !table.archived ? (
-            <div className="row seat-count">
+            <label className="seat-count">
               <span className="muted">Seats</span>
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy || table.seatLimit <= table.memberCount}
-                onClick={() => changeSeats(table.seatLimit - 1)}
-              >
-                Fewer
-              </button>
-              <span className="mono">{table.seatLimit}</span>
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy || table.seatLimit >= 40}
-                onClick={() => changeSeats(table.seatLimit + 1)}
-              >
-                More
-              </button>
-            </div>
+              <span className="seat-stepper">
+                <button
+                  type="button"
+                  aria-label="Fewer seats"
+                  disabled={busy || Number(seatLimit) <= Math.max(1, table.memberCount)}
+                  onClick={() => stepSeats(-1)}
+                >
+                  −
+                </button>
+                <input
+                  type="number"
+                  min={Math.max(1, table.memberCount)}
+                  max={40}
+                  inputMode="numeric"
+                  aria-label="Seat count"
+                  value={seatLimit}
+                  disabled={busy}
+                  onChange={(event) => setSeatLimit(event.target.value)}
+                  onBlur={(event) => {
+                    const next = event.relatedTarget;
+                    if (next instanceof HTMLElement && next.closest(".seat-stepper")) return;
+                    commitSeatField();
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      commitSeatField();
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  aria-label="More seats"
+                  disabled={busy || Number(seatLimit) >= 40}
+                  onClick={() => stepSeats(1)}
+                >
+                  +
+                </button>
+              </span>
+            </label>
           ) : null}
           {selected ? (
             <div className="seat-detail">
