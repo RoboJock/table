@@ -70,6 +70,7 @@ export function SeatMap({
                 aria-pressed={selected}
                 onClick={() => onSelect(selected ? null : member.uid)}
               >
+                {member.photo ? <img className="avatar seat" src={member.photo} alt="" /> : null}
                 <span className="seat-name">{member.displayName}</span>
                 <span className="seat-meta">
                   {member.role === "owner" ? "Owner" : "Member"}

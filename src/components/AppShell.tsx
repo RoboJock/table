@@ -70,7 +70,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               {theme === "dark" ? <MoonIcon /> : <SunIcon />}
             </button>
-            {ready && user ? <span className="who">{user.name}</span> : null}
+            {ready && user ? (
+              <Link className="who" href="/account">
+                {user.photo ? <img className="avatar bar" src={user.photo} alt="" /> : null}
+                {user.name}
+              </Link>
+            ) : null}
             {ready && user ? (
               <button
                 type="button"

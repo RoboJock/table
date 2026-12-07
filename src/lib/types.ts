@@ -6,6 +6,8 @@ export type AppUser = {
   id: string;
   name: string;
   email: string;
+  /** Cropped jpeg data URL, or empty when they have no picture. */
+  photo: string;
 };
 
 export type TableDoc = {
@@ -37,7 +39,16 @@ export type MemberDoc = {
   noticesMuted: boolean;
   /** Owner can turn this on so this person may invite their own friends. */
   canInvite: boolean;
+  /** Cropped jpeg data URL copied from the account, or empty. */
+  photo: string;
   joinedAt: number;
+};
+
+export type AccountTable = {
+  id: string;
+  name: string;
+  role: MemberRole;
+  archived: boolean;
 };
 
 export type FriendDoc = {

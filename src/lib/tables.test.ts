@@ -72,6 +72,7 @@ describe("table helpers", () => {
       email: "ada@example.com",
       noticesMuted: false,
       canInvite: false,
+      photo: "",
       joinedAt: 11,
     });
   });

@@ -198,6 +198,7 @@ export function TableRoom() {
           <SeatMap places={places} selectedUid={selected?.uid ?? null} onSelect={setSelectedUid} />
           {selected ? (
             <div className="seat-detail">
+              {selected.photo ? <img className="avatar detail" src={selected.photo} alt="" /> : null}
               <header>
                 <strong>{selected.displayName}</strong>
                 <span className={`pill ${selected.role}`}>{selected.role === "owner" ? "Owner" : "Member"}</span>

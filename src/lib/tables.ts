@@ -1,3 +1,4 @@
+import { cleanPhoto } from "./profile";
 import type { JoinCodeDoc, JoinPolicy, MemberDoc, MemberRole, NoticeDoc, TableDoc } from "./types";
 
 /** Avoid ambiguous characters in spoken / typed join codes. */
@@ -199,6 +200,7 @@ export function buildMember(input: {
   email?: string;
   noticesMuted?: boolean;
   canInvite?: boolean;
+  photo?: string;
   joinedAt?: number;
 }): MemberDoc {
   return {
@@ -209,6 +211,7 @@ export function buildMember(input: {
     email: cleanEmail(input.email ?? ""),
     noticesMuted: input.noticesMuted === true,
     canInvite: input.canInvite === true,
+    photo: cleanPhoto(input.photo ?? ""),
     joinedAt: input.joinedAt ?? Date.now(),
   };
 }
@@ -267,6 +270,7 @@ export function memberPayload(member: MemberDoc): Omit<MemberDoc, "uid"> {
     email: member.email,
     noticesMuted: member.noticesMuted,
     canInvite: member.canInvite === true,
+    photo: member.photo || "",
     joinedAt: member.joinedAt,
   };
 }

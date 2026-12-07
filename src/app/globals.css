@@ -149,8 +149,12 @@ button {
 }
 
 .topbar .who {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   color: var(--muted);
   font-size: 0.95rem;
+  text-decoration: none;
 }
 
 .panel {
@@ -238,6 +242,7 @@ button,
   padding: 0.55rem 1rem;
   background: var(--spruce);
   color: white;
+  text-decoration: none;
 }
 
 button.secondary,
@@ -1038,6 +1043,11 @@ input[type="file"] {
   font-size: 0.78rem;
 }
 
+.seat-chip:has(.avatar) {
+  border-radius: 1.15rem;
+  padding-top: 0.4rem;
+}
+
 .seat-chip.here {
   border-color: var(--spruce);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--spruce) 22%, transparent);
@@ -1047,6 +1057,89 @@ button.seat-chip.selected {
   background: color-mix(in srgb, var(--spruce) 22%, var(--panel));
   border-color: var(--spruce-deep);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--spruce) 28%, transparent);
+}
+
+.avatar {
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+  background: color-mix(in srgb, var(--spruce) 16%, var(--panel));
+}
+
+.avatar.seat {
+  width: 2.4rem;
+  height: 2.4rem;
+  margin-inline: auto;
+}
+
+.seat-map.dense .avatar.seat {
+  width: 1.8rem;
+  height: 1.8rem;
+}
+
+.avatar.detail {
+  width: 4rem;
+  height: 4rem;
+}
+
+.avatar.account,
+.avatar.empty {
+  width: 6rem;
+  height: 6rem;
+}
+
+.avatar.empty {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.avatar.bar {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+
+.account-photo {
+  display: flex;
+}
+
+.crop-frame {
+  position: relative;
+  width: 15rem;
+  height: 15rem;
+  overflow: hidden;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 8%, var(--panel));
+  touch-action: none;
+  cursor: grab;
+}
+
+.crop-frame img {
+  position: absolute;
+  max-width: none;
+  user-select: none;
+}
+
+.table-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.table-list a {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: baseline;
+  text-decoration: none;
+  color: inherit;
+  padding: 0.7rem 0.2rem;
+  border-bottom: 1px solid var(--line);
 }
 
 .seat-name {

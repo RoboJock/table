@@ -1,10 +1,13 @@
 import { initializeApp, type FirebaseApp } from "firebase/app";
 import {
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
   getAuth,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   signInWithEmailAndPassword,
   signOut,
+  updatePassword,
   updateProfile,
   type Auth,
   type Unsubscribe,
@@ -49,6 +52,7 @@ import {
   sortFiles,
 } from "./files";
 import { canHandTableTo } from "./permissions";
+import { cleanPhoto } from "./profile";
 import {
   buildPresence,
   filterPresent,
@@ -83,6 +87,7 @@ import type {
   ActivityDoc,
   AppUser,
   ChatMessage,
+  AccountTable,
   FileDoc,
   FileVisibility,
   FriendDoc,
@@ -183,6 +188,9 @@ export type Backend = {
   inviteFriend(tableId: string, friendUid: string): Promise<void>;
   declineInvite(tableId: string): Promise<void>;
   setInvitePrivilege(tableId: string, uid: string, canInvite: boolean): Promise<void>;
+  updateAccount(name: string, photo: string): Promise<void>;
+  changePassword(currentPassword: string, nextPassword: string): Promise<void>;
+  listAccountTables(): Promise<AccountTable[]>;
 };
 
 export function firebasePublicConfig(): Record<string, string> | null {
@@ -205,6 +213,8 @@ function friendly(error: unknown): Error {
     "auth/operation-not-allowed": "Email sign-in is turned off.",
     "auth/email-already-in-use": "That email already has an account. Sign in instead.",
     "auth/invalid-credential": "That email or password doesn't match.",
+    "auth/wrong-password": "That password doesn't match.",
+    "auth/requires-recent-login": "Sign in again, then try that.",
     "auth/invalid-email": "That email doesn't look right.",
     "auth/weak-password": "Use at least 8 characters.",
     "auth/too-many-requests": "Too many tries. Wait a minute.",
@@ -261,11 +271,15 @@ function requireUser() {
   return user;
 }
 
-function asUser(user: { uid: string; displayName: string | null; email: string | null }): AppUser {
+function asUser(
+  user: { uid: string; displayName: string | null; email: string | null },
+  photo = "",
+): AppUser {
   return {
     id: user.uid,
     name: user.displayName?.trim() || "Member",
     email: user.email ?? "",
+    photo: cleanPhoto(photo),
   };
 }
 
@@ -313,6 +327,7 @@ function readMember(uid: string, data: Record<string, unknown>): MemberDoc {
     email: typeof data.email === "string" ? data.email : "",
     noticesMuted: data.noticesMuted === true,
     canInvite: data.canInvite === true,
+    photo: cleanPhoto(data.photo),
     joinedAt: data.joinedAt,
   };
 }
@@ -695,6 +710,15 @@ function notConfiguredBackend(): Backend {
     async setInvitePrivilege() {
       missing();
     },
+    async updateAccount() {
+      missing();
+    },
+    async changePassword() {
+      missing();
+    },
+    async listAccountTables() {
+      return [];
+    },
   };
 }
 
@@ -703,10 +727,29 @@ async function ensureAccount(
   user: { uid: string; displayName: string | null; email: string | null },
 ) {
   const name = friendName(user.displayName?.trim() || "Member");
-  await setDoc(doc(store, "users", user.uid), { name });
+  await setDoc(doc(store, "users", user.uid), { name }, { merge: true });
   const email = user.email?.trim() ?? "";
   if (!email) return;
   await setDoc(doc(store, "userEmails", friendEmailKey(email)), { uid: user.uid, name });
+}
+
+async function accountPhoto(store: Firestore, uid: string): Promise<string> {
+  try {
+    const snap = await getDoc(doc(store, "users", uid));
+    return cleanPhoto(snap.data()?.photo);
+  } catch {
+    return "";
+  }
+}
+
+async function rememberSeat(
+  store: Firestore,
+  uid: string,
+  tableId: string,
+  name: string,
+  role: "owner" | "member",
+) {
+  await setDoc(doc(store, "users", uid, "seats", tableId), { name, role });
 }
 
 export function createBackend(): Backend {
@@ -716,12 +759,26 @@ export function createBackend(): Backend {
     configured: true,
     subscribe(listener) {
       const { auth: current } = services();
-      return onAuthStateChanged(current, (user) => {
-        listener(user ? asUser(user) : null);
-        if (!user) return;
+      let stopProfile: () => void = () => undefined;
+      const stopAuth = onAuthStateChanged(current, (user) => {
+        stopProfile();
+        stopProfile = () => undefined;
+        if (!user) {
+          listener(null);
+          return;
+        }
         const { db: store } = services();
         void ensureAccount(store, user).catch(() => undefined);
+        stopProfile = onSnapshot(
+          doc(store, "users", user.uid),
+          (snap) => listener(asUser(user, typeof snap.data()?.photo === "string" ? snap.data()?.photo : "")),
+          () => listener(asUser(user)),
+        );
       });
+      return () => {
+        stopProfile();
+        stopAuth();
+      };
     },
     watchConnection(listener) {
       if (typeof window === "undefined") {
@@ -889,6 +946,7 @@ export function createBackend(): Backend {
         let heartbeatTimer: number | undefined;
         let presenceName = user.displayName?.trim() || "Member";
         let ensuredJoinCode = false;
+        let syncedSeat = false;
 
         const publish = () => {
           if (
@@ -913,6 +971,17 @@ export function createBackend(): Backend {
           }
           presenceName = me.displayName;
           rememberTableId(user.uid, id);
+          if (!syncedSeat) {
+            syncedSeat = true;
+            const seatName = table.name;
+            const seatRole = me.role;
+            const seatPhoto = me.photo;
+            void rememberSeat(store, user.uid, id, seatName, seatRole).catch(() => undefined);
+            void accountPhoto(store, user.uid).then((photo) => {
+              if (photo === seatPhoto) return;
+              return updateDoc(doc(store, "tables", id, "members", user.uid), { photo });
+            }).catch(() => undefined);
+          }
           listener({
             table,
             members,
@@ -1071,6 +1140,7 @@ export function createBackend(): Backend {
           role: "owner",
           seatNote: "",
           email: user.email ?? "",
+          photo: await accountPhoto(store, user.uid),
         });
         const activity = buildActivity({
           type: "created",
@@ -1086,6 +1156,7 @@ export function createBackend(): Backend {
           await setDoc(memberRef, memberPayload(member));
           await setDoc(codeRef, joinCodePayload(table));
           await writeActivity(store, table.id, activity);
+          await rememberSeat(store, user.uid, table.id, table.name, "owner");
         } catch (error) {
           try {
             await deleteDoc(codeRef);
@@ -1274,6 +1345,7 @@ export function createBackend(): Backend {
         const batch = writeBatch(store);
         for (const uid of memberUids) {
           batch.delete(doc(store, "tables", opened.table.id, "members", uid));
+          batch.delete(doc(store, "users", uid, "seats", opened.table.id));
         }
         for (const noticeId of noticeIds) {
           batch.delete(doc(store, "tables", opened.table.id, "notices", noticeId));
@@ -1311,6 +1383,7 @@ export function createBackend(): Backend {
         const { db: store } = services();
         const id = tableId.trim();
         if (!id) throw new Error("Choose a table id.");
+        const photo = await accountPhoto(store, user.uid);
 
         const member = await runTransaction(store, async (tx) => {
           const tableRef = doc(store, "tables", id);
@@ -1335,6 +1408,7 @@ export function createBackend(): Backend {
             role: "member",
             seatNote: "",
             email: user.email ?? "",
+            photo,
           });
           const bumped = tableFieldsForCountBump(table, table.memberCount + 1);
           tx.set(memberRef, memberPayload(next));
@@ -1358,6 +1432,10 @@ export function createBackend(): Backend {
           await syncJoinCodeDoc(store, readTable(tableSnap.id, tableSnap.data()));
         }
         rememberTableId(user.uid, id);
+        if (tableSnap.exists()) {
+          const joined = readTable(tableSnap.id, tableSnap.data());
+          await rememberSeat(store, user.uid, id, joined.name, "member");
+        }
         return member;
       } catch (error) {
         throw seatRaceFriendly(error);
@@ -1405,6 +1483,7 @@ export function createBackend(): Backend {
         if (tableSnap.exists()) {
           await syncJoinCodeDoc(store, readTable(tableSnap.id, tableSnap.data()));
         }
+        await deleteDoc(doc(store, "users", target, "seats", tableId.trim())).catch(() => undefined);
       } catch (error) {
         throw friendly(error);
       }
@@ -1458,6 +1537,9 @@ export function createBackend(): Backend {
         if (fresh?.table.joinCode) {
           await syncJoinCodeDoc(store, fresh.table);
         }
+        if (fresh) {
+          await rememberSeat(store, user.uid, fresh.table.id, fresh.table.name, "member").catch(() => undefined);
+        }
       } catch (error) {
         throw friendly(error);
       }
@@ -1503,6 +1585,7 @@ export function createBackend(): Backend {
         if (tableSnap.exists()) {
           await syncJoinCodeDoc(store, readTable(tableSnap.id, tableSnap.data()));
         }
+        await deleteDoc(doc(store, "users", user.uid, "seats", tableId.trim())).catch(() => undefined);
       } catch (error) {
         throw friendly(error);
       }
@@ -1976,6 +2059,88 @@ export function createBackend(): Backend {
           ...memberPayload(member),
           canInvite: canInvite === true,
         });
+      } catch (error) {
+        throw friendly(error);
+      }
+    },
+    async updateAccount(name, photo) {
+      try {
+        const user = requireUser();
+        const { auth: current, db: store } = services();
+        const nextName = cleanDisplayName(name);
+        const nextPhoto = cleanPhoto(photo);
+        if (photo.trim() && !nextPhoto) throw new Error("Use a smaller picture.");
+        if (current.currentUser) await updateProfile(current.currentUser, { displayName: nextName });
+        await setDoc(doc(store, "users", user.uid), { name: nextName, photo: nextPhoto }, { merge: true });
+        if (user.email) {
+          await setDoc(doc(store, "userEmails", friendEmailKey(user.email)), { uid: user.uid, name: nextName });
+        }
+        const seats = await getDocs(collection(store, "users", user.uid, "seats"));
+        await Promise.all(
+          seats.docs.map(async (seat) => {
+            const memberRef = doc(store, "tables", seat.id, "members", user.uid);
+            const snap = await getDoc(memberRef);
+            if (!snap.exists()) {
+              await deleteDoc(seat.ref).catch(() => undefined);
+              return;
+            }
+            const member = readMember(snap.id, snap.data());
+            await updateDoc(memberRef, { ...memberPayload(member), photo: nextPhoto });
+            const tableSnap = await getDoc(doc(store, "tables", seat.id));
+            if (tableSnap.exists()) {
+              const table = readTable(tableSnap.id, tableSnap.data());
+              await rememberSeat(store, user.uid, table.id, table.name, member.role);
+            }
+          }),
+        );
+      } catch (error) {
+        throw friendly(error);
+      }
+    },
+    async changePassword(currentPassword, nextPassword) {
+      try {
+        const user = requireUser();
+        const { auth: current } = services();
+        const signedIn = current.currentUser;
+        if (!signedIn || !signedIn.email) throw new Error("Sign in again, then try that.");
+        if (nextPassword.length < 8) throw new Error("Use at least 8 characters.");
+        const credential = EmailAuthProvider.credential(signedIn.email, currentPassword);
+        await reauthenticateWithCredential(signedIn, credential);
+        await updatePassword(signedIn, nextPassword);
+      } catch (error) {
+        throw friendly(error);
+      }
+    },
+    async listAccountTables() {
+      try {
+        const user = requireUser();
+        const { db: store } = services();
+        const [owned, seats] = await Promise.all([
+          this.listOwnedTables(),
+          getDocs(collection(store, "users", user.uid, "seats")),
+        ]);
+        const byId = new Map<string, AccountTable>();
+        for (const table of owned) {
+          byId.set(table.id, { id: table.id, name: table.name, role: "owner", archived: table.archived });
+        }
+        for (const seat of seats.docs) {
+          if (byId.has(seat.id)) continue;
+          const data = seat.data();
+          const role = data.role === "owner" ? "owner" : "member";
+          const fallback = typeof data.name === "string" ? data.name : "Table";
+          try {
+            const snap = await getDoc(doc(store, "tables", seat.id));
+            if (!snap.exists()) {
+              byId.set(seat.id, { id: seat.id, name: fallback, role, archived: false });
+              continue;
+            }
+            const table = readTable(snap.id, snap.data());
+            byId.set(table.id, { id: table.id, name: table.name, role: table.ownerId === user.uid ? "owner" : role, archived: table.archived });
+          } catch {
+            byId.set(seat.id, { id: seat.id, name: fallback, role, archived: false });
+          }
+        }
+        return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
       } catch (error) {
         throw friendly(error);
       }
