@@ -12,3 +12,5 @@ Jaden asked for this. After a requested change is finished, commit it on the cur
 - Do not create an empty commit.
 - Leave unrelated files out of the commit.
 - Write a short commit message in the same style as recent commits on this repo.
+- When a change shows up on the site, put the page link in the reply so Jaden can check it: https://shared-table-b46f.web.app/
+- If that page was just published, add a new query on the link so the old page does not stick.
