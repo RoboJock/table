@@ -1,8 +1,12 @@
 import { initializeApp, type FirebaseApp } from "firebase/app";
 import {
+  browserLocalPersistence,
+  browserSessionPersistence,
   createUserWithEmailAndPassword,
   EmailAuthProvider,
   getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth,
   onAuthStateChanged,
   reauthenticateWithCredential,
   signInWithEmailAndPassword,
@@ -11,6 +15,7 @@ import {
   updateProfile,
   type Auth,
   type Unsubscribe,
+  type User,
 } from "firebase/auth";
 import {
   collection,
@@ -255,11 +260,23 @@ function openFirestore(app: FirebaseApp): Firestore {
   }
 }
 
+function openAuth(app: FirebaseApp): Auth {
+  try {
+    // Skip the redirect helper. It reads storage before the saved session is ready,
+    // so the first page paints as signed out.
+    return initializeAuth(app, {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence],
+    });
+  } catch {
+    return getAuth(app);
+  }
+}
+
 function services() {
   const config = firebasePublicConfig();
   if (!config) throw new Error("Firebase isn't set up. Copy .env.example to .env.local.");
   firebaseApp ??= initializeApp(config);
-  auth ??= getAuth(firebaseApp);
+  auth ??= openAuth(firebaseApp);
   db ??= openFirestore(firebaseApp);
   return { auth, db };
 }
@@ -758,23 +775,35 @@ export function createBackend(): Backend {
   return {
     configured: true,
     subscribe(listener) {
-      const { auth: current } = services();
+      const config = firebasePublicConfig();
+      if (!config) {
+        listener(null);
+        return () => undefined;
+      }
+      firebaseApp ??= initializeApp(config);
+      auth ??= openAuth(firebaseApp);
+      const current = auth;
       let stopProfile: () => void = () => undefined;
-      const stopAuth = onAuthStateChanged(current, (user) => {
-        stopProfile();
-        stopProfile = () => undefined;
-        if (!user) {
+      const publish = (user: User | null) => {
+        const signedIn = user ?? current.currentUser;
+        if (!signedIn) {
+          stopProfile();
+          stopProfile = () => undefined;
           listener(null);
           return;
         }
+        listener(asUser(signedIn));
         const { db: store } = services();
-        void ensureAccount(store, user).catch(() => undefined);
+        void ensureAccount(store, signedIn).catch(() => undefined);
+        stopProfile();
         stopProfile = onSnapshot(
-          doc(store, "users", user.uid),
-          (snap) => listener(asUser(user, typeof snap.data()?.photo === "string" ? snap.data()?.photo : "")),
-          () => listener(asUser(user)),
+          doc(store, "users", signedIn.uid),
+          (snap) =>
+            listener(asUser(signedIn, typeof snap.data()?.photo === "string" ? snap.data()?.photo : "")),
+          () => listener(asUser(signedIn)),
         );
-      });
+      };
+      const stopAuth = onAuthStateChanged(current, publish);
       return () => {
         stopProfile();
         stopAuth();

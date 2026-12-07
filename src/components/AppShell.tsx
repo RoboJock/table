@@ -86,11 +86,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               >
                 Sign out
               </button>
-            ) : (
+            ) : ready ? (
               <Link className="button secondary" href="/login?mode=signin">
                 Sign in
               </Link>
-            )}
+            ) : null}
           </nav>
         </header>
         {banner ? (
