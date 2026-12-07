@@ -5,7 +5,7 @@ export type ConnectionState = {
 
 export function connectionMessage(state: ConnectionState): string | null {
   if (!state.online) {
-    return "You're offline. You can keep reading and editing. Changes sync when you're back online.";
+    return "You're offline. Edits will sync when you're back.";
   }
   if (!state.synced) {
     return "Syncing your latest changes…";

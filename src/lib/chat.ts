@@ -5,7 +5,7 @@ export const MAX_CHAT_LENGTH = 500;
 export function cleanChatBody(body: string): string {
   const trimmed = body.trim();
   if (trimmed.length < 1 || trimmed.length > MAX_CHAT_LENGTH) {
-    throw new Error("Use a message between 1 and 500 characters.");
+    throw new Error("Write a message, up to 500 characters.");
   }
   return trimmed;
 }
@@ -26,7 +26,7 @@ export function buildChatMessage(input: {
 }): ChatMessage {
   const authorName = input.authorName.trim() || "Member";
   if (authorName.length > 40) {
-    throw new Error("Display names can be at most 40 characters.");
+    throw new Error("Names have to be 40 characters or shorter.");
   }
   return {
     id: input.id ?? newChatId(),

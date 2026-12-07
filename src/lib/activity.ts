@@ -3,7 +3,7 @@ import type { ActivityDoc, ActivityType } from "./types";
 export function cleanActivitySummary(summary: string): string {
   const trimmed = summary.trim().replace(/\s+/g, " ");
   if (trimmed.length < 1 || trimmed.length > 200) {
-    throw new Error("Activity notes must be between 1 and 200 characters.");
+    throw new Error("Keep that note under 200 characters.");
   }
   return trimmed;
 }

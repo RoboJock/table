@@ -73,7 +73,7 @@ export function TableRoom() {
         setPresence([]);
         setMe(null);
         setLive(false);
-        setMessage(error?.message || "Could not open this table.");
+        setMessage(error?.message || "Couldn't open this table.");
         return;
       }
       setTable(snapshot.table);
@@ -104,7 +104,7 @@ export function TableRoom() {
   if (!tableId) {
     return (
       <section className="panel">
-        <p className="status">Choose a table from the home page.</p>
+        <p className="status">Pick a table from home.</p>
         <Link href="/">Back</Link>
       </section>
     );
@@ -115,8 +115,8 @@ export function TableRoom() {
   if (!user) {
     return (
       <section className="panel stack">
-        <h2>Sign in required</h2>
-        <p className="muted">Signed-out visitors cannot read tables.</p>
+        <h2>Sign in</h2>
+        <p className="muted">Sign in to open this table.</p>
         <Link className="button" href="/login">
           Sign in
         </Link>
@@ -143,7 +143,7 @@ export function TableRoom() {
       await action();
       setMessage(ok);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "That action failed.");
+      setMessage(error instanceof Error ? error.message : "That didn't work.");
     } finally {
       setBusy(false);
     }
@@ -159,7 +159,7 @@ export function TableRoom() {
   const selected = seated.find((member) => member.uid === selectedUid) ?? null;
   const recipientReady = members.filter((member) => member.email.trim() && !member.noticesMuted).length;
   const hereSummary =
-    presence.length === 0 ? "No one yet" : presence.map((person) => person.displayName).join(", ");
+    presence.length === 0 ? "Nobody yet" : presence.map((person) => person.displayName).join(", ");
   const activitySummary = activity[0]?.summary || "Nothing yet";
   const fileSummary = files.length === 0 ? "No files yet" : `${files.length} file${files.length === 1 ? "" : "s"}`;
 
@@ -181,7 +181,7 @@ export function TableRoom() {
       </header>
 
       {table.archived ? (
-        <p className="status">This table is archived. Joining is paused until the owner restores it.</p>
+        <p className="status">This table is archived. Nobody can join until it’s restored.</p>
       ) : null}
       {message ? (
         <p className="status" role="status">
@@ -196,7 +196,7 @@ export function TableRoom() {
             <div className="seat-detail">
               <header>
                 <strong>{selected.displayName}</strong>
-                <span className={`pill ${selected.role}`}>{selected.role}</span>
+                <span className={`pill ${selected.role}`}>{selected.role === "owner" ? "Owner" : "Member"}</span>
                 {hereIds.has(selected.uid) ? <span className="muted">Here now</span> : null}
               </header>
               <p>{selected.seatNote || "No seat note yet."}</p>
@@ -208,7 +208,7 @@ export function TableRoom() {
                     onClick={() => {
                       if (
                         !window.confirm(
-                          `Make ${selected.displayName} the owner? You will become a member and can leave.`,
+                          `Make ${selected.displayName} the owner? You'll be a regular member after that, and you can leave.`,
                         )
                       ) {
                         return;
@@ -229,7 +229,7 @@ export function TableRoom() {
                       void run(async () => {
                         await backend.removeMember(table.id, selected.uid);
                         setSelectedUid(null);
-                      }, "Member removed.");
+                      }, "Removed.");
                     }}
                   >
                     Remove
@@ -238,7 +238,7 @@ export function TableRoom() {
               ) : null}
             </div>
           ) : (
-            <p className="muted seat-hint">Select a seat to read their note.</p>
+            <p className="muted seat-hint">Pick a seat to see their note.</p>
           )}
         </div>
 
@@ -279,7 +279,7 @@ export function TableRoom() {
                     value={seatNote}
                     onChange={(event) => setSeatNote(event.target.value)}
                     maxLength={500}
-                    placeholder="What you’re bringing, or a short note for the table"
+                    placeholder="A short note for the table"
                   />
                 </label>
                 <label>
@@ -299,7 +299,7 @@ export function TableRoom() {
                   />
                   <span>
                     <strong>Mute reminders for this table</strong>
-                    <span className="muted"> Your email stays saved. You just will not get notice emails here.</span>
+                    <span className="muted"> We’ll keep the address, and skip reminder emails.</span>
                   </span>
                 </label>
                 <button type="submit" disabled={busy}>
@@ -325,11 +325,11 @@ export function TableRoom() {
 
             {panel === "notices" ? (
               <div className="stack">
-                <p className="muted">Send out an email reminder for people at this table.</p>
+                <p className="muted">Email everyone here who left an address.</p>
                 <p className="muted">
                   {recipientReady === 0
-                    ? "No one has a reminder email yet."
-                    : `${recipientReady} inbox${recipientReady === 1 ? "" : "es"} ready.`}
+                    ? "Nobody has an email on their seat yet."
+                    : `${recipientReady} ${recipientReady === 1 ? "person" : "people"} will get this.`}
                 </p>
                 <form
                   className="stack"
@@ -343,10 +343,10 @@ export function TableRoom() {
                         setNoticeSubject("");
                         setNoticeBody("");
                         setMessage(
-                          `Notice sent to ${result.recipientCount} inbox${result.recipientCount === 1 ? "" : "es"}.`,
+                          `Sent to ${result.recipientCount} ${result.recipientCount === 1 ? "person" : "people"}.`,
                         );
                       } catch (error) {
-                        setMessage(error instanceof Error ? error.message : "That action failed.");
+                        setMessage(error instanceof Error ? error.message : "That didn't work.");
                       } finally {
                         setBusy(false);
                       }
@@ -370,7 +370,7 @@ export function TableRoom() {
                       onChange={(event) => setNoticeBody(event.target.value)}
                       maxLength={2000}
                       required
-                      placeholder="Short note for everyone at this table"
+                      placeholder="A note for everyone here"
                     />
                   </label>
                   <button type="submit" disabled={busy || recipientReady === 0}>
@@ -395,8 +395,8 @@ export function TableRoom() {
                           </header>
                           <p>{notice.body}</p>
                           <p className="muted">
-                            From {sender?.displayName ?? "a member"} · to {notice.to.length} address
-                            {notice.to.length === 1 ? "" : "es"}
+                            From {sender?.displayName ?? "someone"} · {notice.to.length}{" "}
+                            {notice.to.length === 1 ? "person" : "people"}
                           </p>
                         </article>
                       );
@@ -486,7 +486,7 @@ export function TableRoom() {
                           onClick={() => {
                             void run(async () => {
                               await backend.rotateJoinCode(table.id);
-                            }, "New join code is ready. Copy it below.");
+                            }, "New code is ready. Copy it from the bar.");
                           }}
                         >
                           New join code
@@ -497,7 +497,7 @@ export function TableRoom() {
                 ) : null}
 
                 <Fold title="What’s happening" summary={activitySummary}>
-                  <p className="muted">Updates show here as people join, leave, or hand off the table.</p>
+                  <p className="muted">Joins, leaves, and owner changes show up here.</p>
                   {activity.length === 0 ? (
                     <p className="muted">Nothing yet.</p>
                   ) : (
@@ -513,10 +513,7 @@ export function TableRoom() {
                 </Fold>
 
                 <Fold title="Files" summary={fileSummary}>
-                  <p className="muted">
-                    Upload an image or PDF up to 5 MB. Keep it only for you, open it to the whole table, or share it
-                    with people you choose.
-                  </p>
+                  <p className="muted">Images or PDFs, up to 5 MB.</p>
                   <form
                     className="stack"
                     onSubmit={(event) => {
@@ -585,7 +582,7 @@ export function TableRoom() {
                     </fieldset>
                     {uploadVisibility === "shared" ? (
                       <div className="stack">
-                        <p className="muted">Choose who else can open it:</p>
+                        <p className="muted">Who else can open it</p>
                         {members
                           .filter((member) => member.uid !== me.uid)
                           .map((member) => (
@@ -702,9 +699,7 @@ export function TableRoom() {
                 </Fold>
 
                 <Fold title="Export" summary="Download a JSON copy">
-                  <p className="muted">
-                    Download a JSON copy of this table’s seats, notices, activity, and file list for your records.
-                  </p>
+                  <p className="muted">A JSON file of the seats, notices, and file list.</p>
                   <button
                     type="button"
                     className="secondary"
@@ -723,13 +718,9 @@ export function TableRoom() {
                 {me.role === "owner" ? (
                   <Fold title="Share" summary={table.archived ? "Restore, or delete forever" : "Archive, or delete forever"}>
                     {table.archived ? (
-                      <p className="muted">
-                        Restore to make the join code work again, or delete forever when you are done with it.
-                      </p>
+                      <p className="muted">Restore it, or delete it for good.</p>
                     ) : (
-                      <p className="muted">
-                        Send people the join code in the bar. Archive puts the table away without deleting seats.
-                      </p>
+                      <p className="muted">The code is in the bar. Archive keeps the seats and turns the code off.</p>
                     )}
                     <div className="row">
                       {table.archived ? (
@@ -762,8 +753,8 @@ export function TableRoom() {
                           if (
                             !window.confirm(
                               table.archived
-                                ? "Delete this archived table and every seat forever?"
-                                : "Delete this table and every seat forever? Prefer Archive if you might need it later.",
+                                ? "Delete this archived table and every seat?"
+                                : "Delete this table and every seat? Archive it if you might want it back.",
                             )
                           ) {
                             return;
@@ -829,8 +820,8 @@ export function TableRoom() {
                 className="secondary"
                 onClick={() => {
                   void navigator.clipboard.writeText(table.joinCode).then(
-                    () => setMessage("Join code copied."),
-                    () => setMessage("Could not copy the join code."),
+                    () => setMessage("Code copied."),
+                    () => setMessage("Couldn't copy the code."),
                   );
                 }}
               >

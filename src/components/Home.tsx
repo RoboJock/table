@@ -36,7 +36,7 @@ export function Home() {
     }
     setRecent(readRecentTableIds(user.id));
     void refreshOwned().catch((error: unknown) => {
-      setMessage(error instanceof Error ? error.message : "Could not load tables.");
+      setMessage(error instanceof Error ? error.message : "Couldn't load your tables.");
     });
   }, [backend, ready, user]);
 
@@ -66,7 +66,7 @@ export function Home() {
       setName("");
       router.push(`/table?id=${encodeURIComponent(table.id)}`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not create the table.");
+      setMessage(error instanceof Error ? error.message : "Couldn't create the table.");
     } finally {
       setBusy(false);
     }
@@ -76,7 +76,7 @@ export function Home() {
     event.preventDefault();
     const code = joinCodeInput.trim();
     if (!code) {
-      setMessage("Enter a join code first.");
+      setMessage("Enter a code first.");
       return;
     }
     setBusy(true);
@@ -92,7 +92,7 @@ export function Home() {
         setJoinPreview(peeked);
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not look up that code.");
+      setMessage(error instanceof Error ? error.message : "No table with that code.");
     } finally {
       setBusy(false);
     }
@@ -106,7 +106,7 @@ export function Home() {
       const joined = await backend.joinWithCode(joinPreview.code);
       router.push(`/table?id=${encodeURIComponent(joined.tableId)}`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not join that table.");
+      setMessage(error instanceof Error ? error.message : "Couldn't join that table.");
       try {
         setJoinPreview(await backend.peekJoinCode(joinPreview.code));
       } catch {
@@ -134,7 +134,7 @@ export function Home() {
         <TableMark size="hero" />
         <div>
           <h1>Your tables</h1>
-          <p className="lede">Signed in as {user.name}. Share a table’s join code when you want people in.</p>
+          <p className="lede">You’re {user.name}.</p>
         </div>
       </section>
 
@@ -206,7 +206,7 @@ export function Home() {
               />
               <span>
                 <strong>First come, first serve</strong>
-                <span className="muted"> Anyone with the join code can grab an open seat.</span>
+                <span className="muted"> Anyone with the code can take an open seat.</span>
               </span>
             </label>
           </fieldset>
@@ -221,9 +221,7 @@ export function Home() {
 
       {homeAction === "join" ? (
       <section className="panel stack">
-        <p className="muted">
-          Enter the 6-character code from the table owner. If you already belong, you go straight in.
-        </p>
+        <p className="muted">Type the 6-character code. If you’re already at that table, it opens.</p>
         <form className="stack" onSubmit={(event) => void lookUpCode(event)}>
           <label>
             Join code
@@ -279,7 +277,7 @@ export function Home() {
       <section className="panel owned-block">
         <h2>Tables you own</h2>
         {activeOwned.length === 0 ? (
-          <p className="muted">None yet. Create one above.</p>
+          <p className="muted">You don’t have any yet.</p>
         ) : (
           <ul className="table-list">
             {activeOwned.map((table) => (
@@ -298,8 +296,8 @@ export function Home() {
       </section>
 
       {archivedOwned.length > 0 ? (
-        <Fold title="Archived tables" summary={`${archivedOwned.length} put away · restore from here`}>
-          <p className="muted">Put away for later. Restore to use the join code again, or open to export or delete forever.</p>
+        <Fold title="Archived tables" summary={`${archivedOwned.length} archived`}>
+          <p className="muted">These are put away. Restore one to use it again.</p>
           <ul className="table-list">
             {archivedOwned.map((table) => (
               <li key={table.id}>
@@ -323,7 +321,7 @@ export function Home() {
                           await refreshOwned();
                           setMessage(`Restored “${table.name}”.`);
                         } catch (error) {
-                          setMessage(error instanceof Error ? error.message : "Could not restore.");
+                          setMessage(error instanceof Error ? error.message : "Couldn't restore it.");
                         } finally {
                           setBusy(false);
                         }

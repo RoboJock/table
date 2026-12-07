@@ -13,7 +13,7 @@ export function buildPresence(input: {
 }): PresenceDoc {
   const displayName = input.displayName.trim() || "Member";
   if (displayName.length > 40) {
-    throw new Error("Display names can be at most 40 characters.");
+    throw new Error("Names have to be 40 characters or shorter.");
   }
   return {
     uid: input.uid,
@@ -40,7 +40,7 @@ export function filterPresent(rows: PresenceDoc[], now = Date.now()): PresenceDo
 }
 
 export function presenceLabel(count: number): string {
-  if (count <= 0) return "Nobody else is here right now.";
+  if (count <= 0) return "Nobody else is here.";
   if (count === 1) return "1 person here now";
   return `${count} people here now`;
 }

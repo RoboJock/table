@@ -8,10 +8,10 @@ export function cleanEmail(email: string): string {
   const trimmed = email.trim();
   if (trimmed.length === 0) return "";
   if (trimmed.length > 254) {
-    throw new Error("That email address is too long.");
+    throw new Error("That email is too long.");
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-    throw new Error("That email address does not look valid.");
+    throw new Error("That email doesn't look right.");
   }
   return trimmed.toLowerCase();
 }
@@ -19,7 +19,7 @@ export function cleanEmail(email: string): string {
 export function cleanNoticeSubject(subject: string): string {
   const trimmed = subject.trim().replace(/\s+/g, " ");
   if (trimmed.length < 1 || trimmed.length > 120) {
-    throw new Error("Use a subject between 1 and 120 characters.");
+    throw new Error("Write a subject, up to 120 characters.");
   }
   return trimmed;
 }
@@ -27,7 +27,7 @@ export function cleanNoticeSubject(subject: string): string {
 export function cleanNoticeBody(body: string): string {
   const trimmed = body.trim();
   if (trimmed.length < 1 || trimmed.length > 2000) {
-    throw new Error("Use a notice body between 1 and 2000 characters.");
+    throw new Error("Write a note, up to 2000 characters.");
   }
   return trimmed;
 }
@@ -53,19 +53,10 @@ export function buildNoticeEmail(input: {
 }): { subject: string; text: string; html: string } {
   const subject = cleanNoticeSubject(input.subject);
   const body = cleanNoticeBody(input.body);
-  const text = [
-    `Notice from ${input.tableName}`,
-    `From: ${input.senderName}`,
-    "",
-    body,
-    "",
-    "— Sent by Table",
-  ].join("\n");
+  const text = [`${input.senderName} sent this from ${input.tableName}.`, "", body].join("\n");
   const html = [
-    `<p><strong>Notice from ${escapeHtml(input.tableName)}</strong></p>`,
-    `<p>From: ${escapeHtml(input.senderName)}</p>`,
+    `<p>${escapeHtml(input.senderName)} sent this from ${escapeHtml(input.tableName)}.</p>`,
     `<p>${escapeHtml(body).replace(/\n/g, "<br>")}</p>`,
-    `<p style="color:#667;font-size:12px">Sent by Table</p>`,
   ].join("");
   return { subject, text, html };
 }

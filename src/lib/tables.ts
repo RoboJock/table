@@ -68,7 +68,7 @@ export function partitionOwnedTables(tables: TableDoc[]): {
 export function cleanTableName(name: string): string {
   const trimmed = name.trim().replace(/\s+/g, " ");
   if (trimmed.length < 1 || trimmed.length > 40) {
-    throw new Error("Use a table name between 1 and 40 characters.");
+    throw new Error("Use a name, up to 40 characters.");
   }
   return trimmed;
 }
@@ -76,7 +76,7 @@ export function cleanTableName(name: string): string {
 export function cleanDisplayName(name: string): string {
   const trimmed = name.trim().replace(/\s+/g, " ");
   if (trimmed.length < 1 || trimmed.length > 40) {
-    throw new Error("Use a display name between 1 and 40 characters.");
+    throw new Error("Use a name, up to 40 characters.");
   }
   return trimmed;
 }
@@ -84,7 +84,7 @@ export function cleanDisplayName(name: string): string {
 export function cleanSeatNote(note: string): string {
   const trimmed = note.trim();
   if (trimmed.length > 500) {
-    throw new Error("Seat notes can be at most 500 characters.");
+    throw new Error("Keep the note under 500 characters.");
   }
   return trimmed;
 }
@@ -93,10 +93,10 @@ export function cleanEmail(email: string): string {
   const trimmed = email.trim();
   if (trimmed.length === 0) return "";
   if (trimmed.length > 254) {
-    throw new Error("That email address is too long.");
+    throw new Error("That email is too long.");
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-    throw new Error("That email address does not look valid.");
+    throw new Error("That email doesn't look right.");
   }
   return trimmed.toLowerCase();
 }
@@ -104,7 +104,7 @@ export function cleanEmail(email: string): string {
 export function cleanUid(uid: string): string {
   const trimmed = uid.trim();
   if (!/^[A-Za-z0-9]{6,128}$/.test(trimmed)) {
-    throw new Error("That does not look like an account id.");
+    throw new Error("That doesn't look like an account id.");
   }
   return trimmed;
 }
@@ -138,7 +138,7 @@ export function canJoinFirstCome(table: TableDoc, alreadyMember: boolean): boole
 export function cleanNoticeSubject(subject: string): string {
   const trimmed = subject.trim().replace(/\s+/g, " ");
   if (trimmed.length < 1 || trimmed.length > 120) {
-    throw new Error("Use a subject between 1 and 120 characters.");
+    throw new Error("Write a subject, up to 120 characters.");
   }
   return trimmed;
 }
@@ -146,7 +146,7 @@ export function cleanNoticeSubject(subject: string): string {
 export function cleanNoticeBody(body: string): string {
   const trimmed = body.trim();
   if (trimmed.length < 1 || trimmed.length > 2000) {
-    throw new Error("Use a notice body between 1 and 2000 characters.");
+    throw new Error("Write a note, up to 2000 characters.");
   }
   return trimmed;
 }
@@ -173,7 +173,7 @@ export function buildTable(input: {
   const seatLimit = cleanSeatLimit(input.seatLimit);
   const memberCount = input.memberCount ?? 1;
   if (memberCount < 1 || memberCount > seatLimit) {
-    throw new Error("Member count must fit inside the seat limit.");
+    throw new Error("There are more people than seats.");
   }
   const archived = input.archived === true;
   const archivedAt = archived ? (input.archivedAt ?? Date.now()) : 0;

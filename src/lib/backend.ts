@@ -185,18 +185,18 @@ export function firebasePublicConfig(): Record<string, string> | null {
 function friendly(error: unknown): Error {
   const code = typeof error === "object" && error && "code" in error ? String(error.code) : "";
   const text: Record<string, string> = {
-    "auth/operation-not-allowed": "Email sign-in is turned off in the Firebase console.",
+    "auth/operation-not-allowed": "Email sign-in is turned off.",
     "auth/email-already-in-use": "That email already has an account. Sign in instead.",
-    "auth/invalid-credential": "Email or password did not match.",
-    "auth/invalid-email": "That email address does not look valid.",
+    "auth/invalid-credential": "That email or password doesn't match.",
+    "auth/invalid-email": "That email doesn't look right.",
     "auth/weak-password": "Use at least 8 characters.",
-    "auth/too-many-requests": "Too many attempts. Wait a minute and try again.",
-    "permission-denied": "Permission denied by the table rules.",
-    "not-found": "That table could not be found.",
+    "auth/too-many-requests": "Too many tries. Wait a minute.",
+    "permission-denied": "You can't do that.",
+    "not-found": "That table isn't here.",
   };
   if (code && text[code]) return new Error(text[code]);
   if (error instanceof Error && error.message) return error;
-  return new Error("Something went wrong. Try again.");
+  return new Error("That didn't work. Try again.");
 }
 
 function seatRaceFriendly(error: unknown): Error {
@@ -230,7 +230,7 @@ function openFirestore(app: FirebaseApp): Firestore {
 
 function services() {
   const config = firebasePublicConfig();
-  if (!config) throw new Error("Firebase is not configured. Copy .env.example to .env.local.");
+  if (!config) throw new Error("Firebase isn't set up. Copy .env.example to .env.local.");
   firebaseApp ??= initializeApp(config);
   auth ??= getAuth(firebaseApp);
   db ??= openFirestore(firebaseApp);
@@ -254,7 +254,7 @@ function asUser(user: { uid: string; displayName: string | null; email: string |
 
 function readTable(id: string, data: Record<string, unknown>): TableDoc {
   if (typeof data.name !== "string" || typeof data.ownerId !== "string" || typeof data.createdAt !== "number") {
-    throw new Error("That table document is incomplete.");
+    throw new Error("That table is missing some details.");
   }
   const seatLimit = typeof data.seatLimit === "number" ? data.seatLimit : 40;
   const memberCount = typeof data.memberCount === "number" ? data.memberCount : 1;
@@ -286,7 +286,7 @@ function readMember(uid: string, data: Record<string, unknown>): MemberDoc {
     (data.role !== "owner" && data.role !== "member") ||
     typeof data.joinedAt !== "number"
   ) {
-    throw new Error("That member document is incomplete.");
+    throw new Error("That seat is missing some details.");
   }
   return {
     uid,
@@ -307,7 +307,7 @@ function readNotice(id: string, data: Record<string, unknown>): NoticeDoc {
     typeof data.sentAt !== "number" ||
     !Array.isArray(data.to)
   ) {
-    throw new Error("That notice document is incomplete.");
+    throw new Error("That notice is missing some details.");
   }
   return {
     id,
@@ -329,7 +329,7 @@ function readFile(id: string, data: Record<string, unknown>): FileDoc {
     (data.visibility !== "private" && data.visibility !== "table" && data.visibility !== "shared") ||
     !Array.isArray(data.sharedWith)
   ) {
-    throw new Error("That file document is incomplete.");
+    throw new Error("That file is missing some details.");
   }
   return {
     id,
@@ -363,7 +363,7 @@ function readActivity(id: string, data: Record<string, unknown>): ActivityDoc {
     typeof data.summary !== "string" ||
     typeof data.createdAt !== "number"
   ) {
-    throw new Error("That activity document is incomplete.");
+    throw new Error("That update is missing some details.");
   }
   return {
     id,
@@ -377,7 +377,7 @@ function readActivity(id: string, data: Record<string, unknown>): ActivityDoc {
 
 function readPresence(uid: string, data: Record<string, unknown>): PresenceDoc {
   if (typeof data.displayName !== "string" || typeof data.lastSeen !== "number") {
-    throw new Error("That presence document is incomplete.");
+    throw new Error("That presence update is missing some details.");
   }
   return {
     uid,
@@ -393,7 +393,7 @@ function readChat(id: string, data: Record<string, unknown>): ChatMessage {
     typeof data.authorName !== "string" ||
     typeof data.createdAt !== "number"
   ) {
-    throw new Error("That chat message is incomplete.");
+    throw new Error("That message is missing some details.");
   }
   return {
     id,
@@ -413,7 +413,7 @@ function readJoinCode(code: string, data: Record<string, unknown>): JoinCodeDoc 
     typeof data.memberCount !== "number" ||
     (data.joinPolicy !== "inviteOnly" && data.joinPolicy !== "firstComeFirstServe")
   ) {
-    throw new Error("That join code could not be found.");
+    throw new Error("No table with that code.");
   }
   return {
     code,
@@ -448,7 +448,7 @@ async function allocateJoinCode(store: Firestore, exclude?: string): Promise<str
     const snap = await getDoc(doc(store, "joinCodes", code));
     if (!snap.exists()) return code;
   }
-  throw new Error("Could not mint a free join code. Try again.");
+  throw new Error("Couldn't make a join code. Try again.");
 }
 
 function writeActivityInTx(
@@ -539,7 +539,7 @@ async function ensureTableJoinCode(
 
 function notConfiguredBackend(): Backend {
   const missing = () => {
-    throw new Error("Firebase is not configured. Copy .env.example to .env.local.");
+    throw new Error("Firebase isn't set up. Copy .env.example to .env.local.");
   };
   return {
     configured: false,
@@ -576,7 +576,7 @@ function notConfiguredBackend(): Backend {
       return undefined as never;
     },
     subscribeTableRoom(_tableId, listener) {
-      listener(null, new Error("Firebase is not configured. Copy .env.example to .env.local."));
+      listener(null, new Error("Firebase isn't set up. Copy .env.example to .env.local."));
       return () => undefined;
     },
     async createTable() {
@@ -745,11 +745,11 @@ export function createBackend(): Backend {
         if (!id) throw new Error("Choose a table id.");
         const tableSnap = await getDoc(doc(store, "tables", id));
         if (!tableSnap.exists()) {
-          throw new Error("That table could not be found.");
+          throw new Error("That table isn't here.");
         }
         const table = readTable(tableSnap.id, tableSnap.data());
         if (table.joinPolicy !== "firstComeFirstServe") {
-          throw new Error("That table is invite only. Ask for the join code instead.");
+          throw new Error("This table is invite only. Use the join code.");
         }
         return table;
       } catch (error) {
@@ -762,10 +762,10 @@ export function createBackend(): Backend {
         const { db: store } = services();
         const normalized = cleanJoinCode(code);
         const snap = await getDoc(doc(store, "joinCodes", normalized));
-        if (!snap.exists()) throw new Error("That join code could not be found.");
+        if (!snap.exists()) throw new Error("No table with that code.");
         const peeked = readJoinCode(normalized, snap.data());
         if (peeked.archived) {
-          throw new Error("That table is archived. Ask the owner to restore it before joining.");
+          throw new Error("This table is archived. Ask the owner to bring it back.");
         }
         return peeked;
       } catch (error) {
@@ -780,12 +780,12 @@ export function createBackend(): Backend {
         if (!id) throw new Error("Choose a table id.");
         const tableRef = doc(store, "tables", id);
         const tableSnap = await getDoc(tableRef);
-        if (!tableSnap.exists()) throw new Error("That table could not be found, or you are not a member.");
+        if (!tableSnap.exists()) throw new Error("That table isn't here, or you're not at it.");
         let table = readTable(tableSnap.id, tableSnap.data());
         const membersSnap = await getDocs(collection(store, "tables", id, "members"));
         const members = sortMembers(membersSnap.docs.map((item) => readMember(item.id, item.data())));
         const me = members.find((member) => member.uid === user.uid);
-        if (!me) throw new Error("You are not a member of this table.");
+        if (!me) throw new Error("You're not at this table.");
         table = await ensureTableJoinCode(store, table, user.uid);
         const noticesSnap = await getDocs(collection(store, "tables", id, "notices"));
         const notices = sortNotices(noticesSnap.docs.map((item) => readNotice(item.id, item.data())));
@@ -847,7 +847,7 @@ export function createBackend(): Backend {
             return;
           }
           if (!table) {
-            listener(null, new Error("That table could not be found, or you are not a member."));
+            listener(null, new Error("That table isn't here, or you're not at it."));
             return;
           }
           const me = members.find((member) => member.uid === user.uid);
@@ -1065,7 +1065,7 @@ export function createBackend(): Backend {
         }
         const nextLimit = cleanSeatLimit(seatLimit);
         if (nextLimit < opened.table.memberCount) {
-          throw new Error("Seat limit cannot be below the people already at the table.");
+          throw new Error("There are already more people than that.");
         }
         const next: TableDoc = {
           ...opened.table,
@@ -1084,7 +1084,7 @@ export function createBackend(): Backend {
             type: "settings",
             actorId: user.uid,
             actorName: opened.me.displayName,
-            summary: `${opened.me.displayName} updated table settings.`,
+            summary: `${opened.me.displayName} changed the settings.`,
           }),
         );
         rememberTableId(user.uid, opened.table.id);
@@ -1162,7 +1162,7 @@ export function createBackend(): Backend {
         const { db: store } = services();
         const opened = await this.openTable(tableId);
         if (opened.me.role !== "owner") throw new Error("Only the owner can restore this table.");
-        if (!opened.table.archived) throw new Error("This table is already active.");
+        if (!opened.table.archived) throw new Error("This table is already open.");
         const next: TableDoc = {
           ...opened.table,
           archived: false,
@@ -1260,15 +1260,15 @@ export function createBackend(): Backend {
           const tableRef = doc(store, "tables", id);
           const tableSnap = await tx.get(tableRef);
           if (!tableSnap.exists()) {
-            throw new Error("That table could not be found.");
+            throw new Error("That table isn't here.");
           }
           const table = readTable(tableSnap.id, tableSnap.data());
           if (table.archived) {
-            throw new Error("That table is archived. Ask the owner to restore it before joining.");
+            throw new Error("This table is archived. Ask the owner to bring it back.");
           }
           const memberRef = doc(store, "tables", table.id, "members", user.uid);
           const existing = await tx.get(memberRef);
-          if (existing.exists()) throw new Error("You are already at this table.");
+          if (existing.exists()) throw new Error("You're already at this table.");
           if (table.memberCount >= table.seatLimit) {
             throw new Error("This table is full.");
           }
@@ -1333,15 +1333,15 @@ export function createBackend(): Backend {
         await runTransaction(store, async (tx) => {
           const tableRef = doc(store, "tables", tableId.trim());
           const tableSnap = await tx.get(tableRef);
-          if (!tableSnap.exists()) throw new Error("That table could not be found.");
+          if (!tableSnap.exists()) throw new Error("That table isn't here.");
           const table = readTable(tableSnap.id, tableSnap.data());
           if (table.ownerId !== user.uid) throw new Error("Only the owner can remove members.");
           if (target === table.ownerId) {
-            throw new Error("The owner cannot be removed. Delete the table instead.");
+            throw new Error("You can't remove the owner.");
           }
           const memberRef = doc(store, "tables", table.id, "members", target);
           const memberSnap = await tx.get(memberRef);
-          if (!memberSnap.exists()) throw new Error("That member is not at this table.");
+          if (!memberSnap.exists()) throw new Error("That person isn't at this table.");
           tx.delete(memberRef);
           tx.update(tableRef, tableFieldsForCountBump(table, Math.max(1, table.memberCount - 1)));
         });
@@ -1360,28 +1360,28 @@ export function createBackend(): Backend {
         const targetUid = cleanUid(nextOwnerUid);
         const opened = await this.openTable(tableId);
         if (!canHandTableTo(user.uid, opened.table, targetUid, opened.members)) {
-          throw new Error("Only the owner can hand this table to someone already seated.");
+          throw new Error("Only the owner can hand the table to someone who's already here.");
         }
         const named = opened.members.find((member) => member.uid === targetUid);
         await runTransaction(store, async (tx) => {
           const tableRef = doc(store, "tables", tableId.trim());
           const tableSnap = await tx.get(tableRef);
-          if (!tableSnap.exists()) throw new Error("That table could not be found.");
+          if (!tableSnap.exists()) throw new Error("That table isn't here.");
           const table = readTable(tableSnap.id, tableSnap.data());
           if (!canHandTableTo(user.uid, table, targetUid, named ? [named] : [])) {
-            throw new Error("Only the owner can hand this table to someone already seated.");
+            throw new Error("Only the owner can hand the table to someone who's already here.");
           }
           const nextRef = doc(store, "tables", table.id, "members", targetUid);
           const selfRef = doc(store, "tables", table.id, "members", user.uid);
           const nextSnap = await tx.get(nextRef);
           const selfSnap = await tx.get(selfRef);
           if (!nextSnap.exists() || !selfSnap.exists()) {
-            throw new Error("That member is not at this table.");
+            throw new Error("That person isn't at this table.");
           }
           const nextMember = readMember(nextSnap.id, nextSnap.data());
           const selfMember = readMember(selfSnap.id, selfSnap.data());
           if (nextMember.role !== "member" || selfMember.role !== "owner") {
-            throw new Error("Only the owner can hand this table to someone already seated.");
+            throw new Error("Only the owner can hand the table to someone who's already here.");
           }
           tx.update(tableRef, tablePayload({ ...table, ownerId: targetUid }));
           tx.update(nextRef, memberPayload({ ...nextMember, role: "owner" }));
@@ -1412,7 +1412,7 @@ export function createBackend(): Backend {
         const { db: store } = services();
         const opened = await this.openTable(tableId);
         if (opened.table.ownerId === user.uid) {
-          throw new Error("The owner cannot leave. Hand the table to another member first, or delete it.");
+          throw new Error("Hand the table to someone else before you leave.");
         }
         await writeActivity(
           store,
@@ -1432,14 +1432,14 @@ export function createBackend(): Backend {
         await runTransaction(store, async (tx) => {
           const tableRef = doc(store, "tables", tableId.trim());
           const tableSnap = await tx.get(tableRef);
-          if (!tableSnap.exists()) throw new Error("That table could not be found.");
+          if (!tableSnap.exists()) throw new Error("That table isn't here.");
           const table = readTable(tableSnap.id, tableSnap.data());
           if (table.ownerId === user.uid) {
-            throw new Error("The owner cannot leave. Hand the table to another member first, or delete it.");
+            throw new Error("Hand the table to someone else before you leave.");
           }
           const memberRef = doc(store, "tables", table.id, "members", user.uid);
           const memberSnap = await tx.get(memberRef);
-          if (!memberSnap.exists()) throw new Error("You are not a member of this table.");
+          if (!memberSnap.exists()) throw new Error("You're not at this table.");
           tx.delete(memberRef);
           tx.update(tableRef, tableFieldsForCountBump(table, Math.max(1, table.memberCount - 1)));
         });
@@ -1529,7 +1529,7 @@ export function createBackend(): Backend {
         const { db: store } = services();
         const opened = await this.openTable(tableId);
         const message = opened.messages.find((item) => item.id === messageId.trim());
-        if (!message) throw new Error("That message could not be found.");
+        if (!message) throw new Error("That message isn't here.");
         if (message.authorId !== user.uid && opened.me.role !== "owner") {
           throw new Error("Only the author or the owner can remove that message.");
         }
@@ -1544,7 +1544,7 @@ export function createBackend(): Backend {
         const { db: store } = services();
         const base = noticeWorkerUrl();
         if (!base) {
-          throw new Error("Notice sending is not configured yet.");
+          throw new Error("Notices aren't set up yet.");
         }
         const token = await user.getIdToken();
         const response = await fetch(`${base}/sendNotice`, {
@@ -1568,11 +1568,11 @@ export function createBackend(): Backend {
           throw new Error(
             typeof payload.error === "string" && payload.error
               ? payload.error
-              : "That notice could not be sent.",
+              : "That notice didn't send.",
           );
         }
         if (typeof payload.noticeId !== "string" || typeof payload.recipientCount !== "number") {
-          throw new Error("The notice server returned an incomplete response.");
+          throw new Error("The notice didn't go through.");
         }
         const opened = await this.openTable(tableId);
         await writeActivity(
@@ -1597,7 +1597,7 @@ export function createBackend(): Backend {
       const user = requireUser();
       const { db: store } = services();
       const base = noticeWorkerUrl();
-      if (!base) throw new Error("File storage is not configured yet.");
+      if (!base) throw new Error("File uploads aren't set up yet.");
       const checked = assertAllowedFile({ name: file.name, type: file.type, size: file.size });
       const docFile = buildFileDoc({
         id: newFileId(),
@@ -1627,7 +1627,7 @@ export function createBackend(): Backend {
           throw new Error(
             typeof payload.error === "string" && payload.error
               ? payload.error
-              : "That file could not be uploaded.",
+              : "That file didn't upload.",
           );
         }
         return docFile;
@@ -1646,14 +1646,14 @@ export function createBackend(): Backend {
         const { db: store } = services();
         const fileRef = doc(store, "tables", tableId.trim(), "files", fileId.trim());
         const snap = await getDoc(fileRef);
-        if (!snap.exists()) throw new Error("That file could not be found.");
+        if (!snap.exists()) throw new Error("That file isn't here.");
         const current = readFile(snap.id, snap.data());
         if (current.ownerId !== user.uid) throw new Error("Only the uploader can change sharing.");
         const nextVisibility = cleanFileVisibility(visibility);
         const nextShared =
           nextVisibility === "shared" ? cleanSharedWith(sharedWith, user.uid) : [];
         if (nextVisibility === "shared" && nextShared.length === 0) {
-          throw new Error("Pick at least one person to share with, or choose another option.");
+          throw new Error("Pick someone to share with, or choose a different option.");
         }
         await updateDoc(fileRef, {
           name: current.name,
@@ -1673,10 +1673,10 @@ export function createBackend(): Backend {
         const user = requireUser();
         const { db: store } = services();
         const base = noticeWorkerUrl();
-        if (!base) throw new Error("File storage is not configured yet.");
+        if (!base) throw new Error("File uploads aren't set up yet.");
         const fileRef = doc(store, "tables", tableId.trim(), "files", fileId.trim());
         const snap = await getDoc(fileRef);
-        if (!snap.exists()) throw new Error("That file could not be found.");
+        if (!snap.exists()) throw new Error("That file isn't here.");
         const current = readFile(snap.id, snap.data());
         if (current.ownerId !== user.uid) throw new Error("Only the uploader can delete this file.");
         const token = await user.getIdToken();
@@ -1692,7 +1692,7 @@ export function createBackend(): Backend {
           throw new Error(
             typeof payload.error === "string" && payload.error
               ? payload.error
-              : "That file could not be deleted.",
+              : "That file didn't delete.",
           );
         }
         await deleteDoc(fileRef);
@@ -1704,7 +1704,7 @@ export function createBackend(): Backend {
       try {
         const user = requireUser();
         const base = noticeWorkerUrl();
-        if (!base) throw new Error("File storage is not configured yet.");
+        if (!base) throw new Error("File uploads aren't set up yet.");
         const token = await user.getIdToken();
         const response = await fetch(
           `${base}/files/download?tableId=${encodeURIComponent(tableId.trim())}&fileId=${encodeURIComponent(fileId.trim())}`,
@@ -1715,7 +1715,7 @@ export function createBackend(): Backend {
           throw new Error(
             typeof payload.error === "string" && payload.error
               ? payload.error
-              : "That file could not be opened.",
+              : "That file didn't open.",
           );
         }
         const blob = await response.blob();

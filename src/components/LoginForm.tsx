@@ -22,9 +22,7 @@ export function LoginForm() {
       <div className="login-page">
         <section className="panel stack login-card">
           <h2>Signed in</h2>
-          <p className="muted">
-            You are {user.name}. Your account id is what an owner pastes when they invite you.
-          </p>
+          <p className="muted">You’re {user.name}. If someone needs your account id, it’s below.</p>
           <p className="mono">{user.id}</p>
           <div className="row login-actions">
             <button type="button" onClick={() => router.push("/")}>
@@ -56,7 +54,7 @@ export function LoginForm() {
       setConfirmPassword("");
       router.push("/");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not sign in.");
+      setMessage(error instanceof Error ? error.message : "Couldn't sign in.");
     } finally {
       setBusy(false);
     }
@@ -66,13 +64,10 @@ export function LoginForm() {
     <div className="login-page">
       <section className="panel stack login-card">
         <h2>{mode === "create" ? "Create an account" : "Sign in"}</h2>
-        <p className="muted">
-          Round needs a signed-in account. There is no guest shelf here — membership is the point.
-        </p>
+        <p className="muted">Sign in to sit at a table.</p>
         {!backend.configured ? (
           <p className="status" role="status">
-            Firebase is not configured yet. Copy `.env.example` to `.env.local` and paste the web app
-            config.
+            Firebase isn’t set up yet. Copy .env.example to .env.local and paste the web app config.
           </p>
         ) : null}
         <div className="account-toggle">

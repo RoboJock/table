@@ -53,13 +53,13 @@ export const sendNotice = onCall(
     const tableRef = db.collection("tables").doc(tableId);
     const tableSnap = await tableRef.get();
     if (!tableSnap.exists) {
-      throw new HttpsError("not-found", "That table could not be found.");
+      throw new HttpsError("not-found", "That table isn't here.");
     }
 
     const memberRef = tableRef.collection("members").doc(request.auth.uid);
     const memberSnap = await memberRef.get();
     if (!memberSnap.exists) {
-      throw new HttpsError("permission-denied", "Only table members can send a notice.");
+      throw new HttpsError("permission-denied", "Only people at this table can send a notice.");
     }
 
     const membersSnap = await tableRef.collection("members").get();
@@ -72,12 +72,12 @@ export const sendNotice = onCall(
     if (recipients.length === 0) {
       throw new HttpsError(
         "failed-precondition",
-        "No one at this table has an email for reminders yet. Add one on your seat first.",
+        "Nobody has an email for reminders yet.",
       );
     }
 
     const tableName =
-      typeof tableSnap.data()?.name === "string" ? String(tableSnap.data()?.name) : "Table";
+      typeof tableSnap.data()?.name === "string" ? String(tableSnap.data()?.name) : "this table";
     const senderName =
       typeof memberSnap.data()?.displayName === "string"
         ? String(memberSnap.data()?.displayName)
@@ -93,7 +93,7 @@ export const sendNotice = onCall(
     const apiKey = resendApiKey.value();
     const from = resendFrom.value();
     if (!apiKey || !from) {
-      throw new HttpsError("failed-precondition", "Email sending is not configured on the server.");
+      throw new HttpsError("failed-precondition", "Email isn't set up yet.");
     }
 
     const resend = new Resend(apiKey);
@@ -105,7 +105,7 @@ export const sendNotice = onCall(
       html: mail.html,
     });
     if (sent.error) {
-      throw new HttpsError("internal", sent.error.message || "Resend rejected the email.");
+      throw new HttpsError("internal", sent.error.message || "That didn't send.");
     }
 
     const noticeRef = tableRef.collection("notices").doc();

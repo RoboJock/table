@@ -15,7 +15,7 @@ export type AllowedFileType = (typeof ALLOWED_FILE_TYPES)[number];
 export function cleanFileName(name: string): string {
   const trimmed = name.trim().replace(/\s+/g, " ");
   if (trimmed.length < 1 || trimmed.length > 80) {
-    throw new Error("Use a file name between 1 and 80 characters.");
+    throw new Error("Use a file name, up to 80 characters.");
   }
   return trimmed;
 }
@@ -41,7 +41,7 @@ export function assertAllowedFile(file: { name: string; type: string; size: numb
     throw new Error("Use an image (JPEG, PNG, WebP, GIF) or a PDF.");
   }
   if (file.size <= 0 || file.size > MAX_FILE_BYTES) {
-    throw new Error("Files must be at most 5 MB.");
+    throw new Error("Keep the file under 5 MB.");
   }
   return { name, contentType: file.type as AllowedFileType, size: file.size };
 }
@@ -53,11 +53,11 @@ export function cleanSharedWith(uids: string[], uploaderId: string): string[] {
     const uid = raw.trim();
     if (!uid || uid === uploaderId || seen.has(uid)) continue;
     if (!/^[A-Za-z0-9]{6,128}$/.test(uid)) {
-      throw new Error("That share list has an invalid account id.");
+      throw new Error("One of those account ids doesn't look right.");
     }
     seen.add(uid);
     list.push(uid);
-    if (list.length > 40) throw new Error("You can share with at most 40 people.");
+    if (list.length > 40) throw new Error("You can share with 40 people at most.");
   }
   return list;
 }
@@ -76,7 +76,7 @@ export function buildFileDoc(input: {
   const sharedWith =
     visibility === "shared" ? cleanSharedWith(input.sharedWith ?? [], input.ownerId) : [];
   if (visibility === "shared" && sharedWith.length === 0) {
-    throw new Error("Pick at least one person to share with, or choose another option.");
+    throw new Error("Pick someone to share with, or choose a different option.");
   }
   const checked = assertAllowedFile({
     name: input.name,
