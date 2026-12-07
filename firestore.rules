@@ -45,6 +45,11 @@ service cloud.firestore {
     }
 
     function seatLimitOk(value) {
+      return (value is int || value is float) && value >= 1 && value <= 13;
+    }
+
+    // Older tables may still be stored above the cap until the owner lowers them.
+    function storedSeatLimitOk(value) {
       return (value is int || value is float) && value >= 1 && value <= 40;
     }
 
@@ -326,11 +331,20 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.name == resource.data.name
         && request.resource.data.seatLimit == resource.data.seatLimit
+        && storedSeatLimitOk(request.resource.data.seatLimit)
         && request.resource.data.joinPolicy == resource.data.joinPolicy
         && request.resource.data.joinCode == resource.data.joinCode
         && request.resource.data.archived == resource.data.archived
         && request.resource.data.archivedAt == resource.data.archivedAt
-        && tableDataOk(request.resource.data)
+        && nameOk(request.resource.data.name)
+        && joinCodeOk(request.resource.data.joinCode)
+        && joinPolicyOk(request.resource.data.joinPolicy)
+        && memberCountOk(request.resource.data.memberCount)
+        && request.resource.data.archived is bool
+        && nonNegNumberOk(request.resource.data.archivedAt)
+        && numberOk(request.resource.data.createdAt)
+        && request.resource.data.memberCount <= request.resource.data.seatLimit
+        && request.resource.data.ownerId == resource.data.ownerId
         && (
           request.resource.data.memberCount == resource.data.memberCount + 1
           || request.resource.data.memberCount == resource.data.memberCount - 1
@@ -613,11 +627,11 @@ service cloud.firestore {
       }
 
       match /files/{fileId} {
-        allow read: if isMember(tableId) && fileReadOk();
+        allow read: if isOwner(tableId) || (isMember(tableId) && fileReadOk());
         allow create: if isMember(tableId) && fileCreateOk();
         allow update: if isMember(tableId) && fileUpdateOk();
-        allow delete: if isMember(tableId)
-          && resource.data.ownerId == request.auth.uid;
+        allow delete: if isOwner(tableId)
+          || (isMember(tableId) && resource.data.ownerId == request.auth.uid);
       }
 
       match /activity/{activityId} {
@@ -641,11 +655,8 @@ service cloud.firestore {
 
         allow update: if false;
 
-        allow delete: if isMember(tableId)
-          && (
-            resource.data.authorId == request.auth.uid
-            || isOwner(tableId)
-          );
+        allow delete: if isOwner(tableId)
+          || (isMember(tableId) && resource.data.authorId == request.auth.uid);
       }
 
       match /presence/{uid} {
@@ -657,8 +668,8 @@ service cloud.firestore {
           && displayNameOk(request.resource.data.displayName)
           && numberOk(request.resource.data.lastSeen);
 
-        allow delete: if isMember(tableId)
-          && (request.auth.uid == uid || isOwner(tableId));
+        allow delete: if isOwner(tableId)
+          || (isMember(tableId) && request.auth.uid == uid);
       }
     }
   }

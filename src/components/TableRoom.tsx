@@ -7,7 +7,7 @@ import { formatActivityTime } from "../lib/activity";
 import { canDeleteChat } from "../lib/chat";
 import { fileVisibilityLabel, formatFileSize } from "../lib/files";
 import { mayInvite } from "../lib/friends";
-import { joinPolicyLabel, seatsRemaining, sortMembers } from "../lib/tables";
+import { joinPolicyLabel, MAX_SEATS, seatsRemaining, sortMembers } from "../lib/tables";
 import type {
   ActivityDoc,
   ChatMessage,
@@ -170,7 +170,7 @@ export function TableRoom() {
     const next = Number(seatLimit);
     if (seatLimit.trim() === "" || !Number.isInteger(next)) {
       setSeatLimit(String(table.seatLimit));
-      setMessage("Choose a seat limit between 1 and 40.");
+      setMessage(`Choose between 1 and ${MAX_SEATS} seats.`);
       return;
     }
     if (next === table.seatLimit) return;
@@ -238,7 +238,7 @@ export function TableRoom() {
                 <input
                   type="number"
                   min={Math.max(1, table.memberCount)}
-                  max={40}
+                  max={MAX_SEATS}
                   inputMode="numeric"
                   aria-label="Seat count"
                   value={seatLimit}
@@ -259,7 +259,7 @@ export function TableRoom() {
                 <button
                   type="button"
                   aria-label="More seats"
-                  disabled={busy || Number(seatLimit) >= 40}
+                  disabled={busy || Number(seatLimit) >= MAX_SEATS}
                   onClick={() => stepSeats(1)}
                 >
                   +
@@ -556,7 +556,7 @@ export function TableRoom() {
                           <input
                             type="number"
                             min={table.memberCount}
-                            max={40}
+                            max={MAX_SEATS}
                             value={seatLimit}
                             onChange={(event) => setSeatLimit(event.target.value)}
                             required
@@ -842,14 +842,23 @@ export function TableRoom() {
                           if (!window.confirm("Delete this table and every seat?")) {
                             return;
                           }
-                          void run(async () => {
-                            await backend.deleteTable(
+                          setBusy(true);
+                          setMessage("");
+                          void backend
+                            .deleteTable(
                               table.id,
                               members.map((member) => member.uid),
                               notices.map((notice) => notice.id),
+                            )
+                            .then(
+                              () => {
+                                window.location.assign("/");
+                              },
+                              (error: unknown) => {
+                                setBusy(false);
+                                setMessage(error instanceof Error ? error.message : "Couldn't delete this table.");
+                              },
                             );
-                            router.push("/");
-                          }, "Table deleted.");
                         }}
                       >
                         Delete forever

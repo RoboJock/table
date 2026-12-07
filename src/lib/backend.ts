@@ -72,6 +72,7 @@ import {
   cleanJoinCode,
   cleanJoinPolicy,
   cleanSeatLimit,
+  MAX_SEATS,
   cleanSeatNote,
   cleanTableName,
   cleanUid,
@@ -304,7 +305,7 @@ function readTable(id: string, data: Record<string, unknown>): TableDoc {
   if (typeof data.name !== "string" || typeof data.ownerId !== "string" || typeof data.createdAt !== "number") {
     throw new Error("That table is missing some details.");
   }
-  const seatLimit = typeof data.seatLimit === "number" ? data.seatLimit : 40;
+  const seatLimit = typeof data.seatLimit === "number" ? data.seatLimit : MAX_SEATS;
   const memberCount = typeof data.memberCount === "number" ? data.memberCount : 1;
   const joinPolicy =
     data.joinPolicy === "inviteOnly" || data.joinPolicy === "firstComeFirstServe"
@@ -1368,31 +1369,51 @@ export function createBackend(): Backend {
         if (opened.me.role !== "owner" || opened.table.ownerId !== user.uid) {
           throw new Error("Only the owner can delete this table.");
         }
-        const activitySnap = await getDocs(collection(store, "tables", opened.table.id, "activity"));
-        const messagesSnap = await getDocs(collection(store, "tables", opened.table.id, "messages"));
-        const presenceSnap = await getDocs(collection(store, "tables", opened.table.id, "presence"));
-        const batch = writeBatch(store);
-        for (const uid of memberUids) {
-          batch.delete(doc(store, "tables", opened.table.id, "members", uid));
-          batch.delete(doc(store, "users", uid, "seats", opened.table.id));
+        const id = opened.table.id;
+        const [activitySnap, messagesSnap, presenceSnap] = await Promise.all([
+          getDocs(collection(store, "tables", id, "activity")),
+          getDocs(collection(store, "tables", id, "messages")),
+          getDocs(collection(store, "tables", id, "presence")),
+        ]);
+        let fileRefs: ReturnType<typeof doc>[] = [];
+        try {
+          const filesSnap = await getDocs(collection(store, "tables", id, "files"));
+          fileRefs = filesSnap.docs.map((item) => item.ref);
+        } catch {
+          fileRefs = [];
         }
-        for (const noticeId of noticeIds) {
-          batch.delete(doc(store, "tables", opened.table.id, "notices", noticeId));
+        const commitDeletes = async (refs: ReturnType<typeof doc>[]) => {
+          for (let index = 0; index < refs.length; index += 400) {
+            const batch = writeBatch(store);
+            for (const ref of refs.slice(index, index + 400)) batch.delete(ref);
+            if (refs.slice(index, index + 400).length > 0) await batch.commit();
+          }
+        };
+        // Chat and presence still require a seat to exist when the rules run.
+        await commitDeletes([
+          ...messagesSnap.docs.map((item) => item.ref),
+          ...presenceSnap.docs.map((item) => item.ref),
+        ]);
+        try {
+          await commitDeletes(fileRefs);
+        } catch {
+          // A private file must not keep the table.
         }
-        for (const item of activitySnap.docs) {
-          batch.delete(item.ref);
-        }
-        for (const item of messagesSnap.docs) {
-          batch.delete(item.ref);
-        }
-        for (const item of presenceSnap.docs) {
-          batch.delete(item.ref);
-        }
+        const rest = [
+          ...memberUids.flatMap((uid) => [
+            doc(store, "tables", id, "members", uid),
+            doc(store, "users", uid, "seats", id),
+          ]),
+          ...noticeIds.map((noticeId) => doc(store, "tables", id, "notices", noticeId)),
+          ...activitySnap.docs.map((item) => item.ref),
+        ];
         if (opened.table.joinCode) {
-          batch.delete(doc(store, "joinCodes", opened.table.joinCode));
+          rest.push(doc(store, "joinCodes", opened.table.joinCode));
         }
-        batch.delete(doc(store, "tables", opened.table.id));
-        await batch.commit();
+        // Leave the table document until these deletes pass. Deleting it in the
+        // same batch makes the owner check fail.
+        await commitDeletes(rest);
+        await deleteDoc(doc(store, "tables", id));
       } catch (error) {
         throw friendly(error);
       }

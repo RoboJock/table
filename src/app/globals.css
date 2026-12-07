@@ -1060,8 +1060,31 @@ input[type="file"] {
 
 .seat-map {
   position: relative;
-  width: min(100%, 26rem, calc(100dvh - 24rem));
+  width: min(100%, 24rem);
   aspect-ratio: 1;
+}
+
+.seat-map[data-count="6"],
+.seat-map[data-count="7"],
+.seat-map[data-count="8"] {
+  width: min(100%, 34rem);
+}
+
+.seat-map[data-count="9"],
+.seat-map[data-count="10"],
+.seat-map[data-count="11"],
+.seat-map[data-count="12"],
+.seat-map[data-count="13"] {
+  width: min(100%, 46rem);
+}
+
+.seat-map[data-count="9"] .seat-table,
+.seat-map[data-count="10"] .seat-table,
+.seat-map[data-count="11"] .seat-table,
+.seat-map[data-count="12"] .seat-table,
+.seat-map[data-count="13"] .seat-table {
+  width: 74%;
+  height: 74%;
 }
 
 .seat-table {
@@ -1357,5 +1380,16 @@ button.seat-chip.selected {
 
   .seat-map {
     width: min(100%, 24rem);
+  }
+
+  .seat-map[data-count="6"],
+  .seat-map[data-count="7"],
+  .seat-map[data-count="8"],
+  .seat-map[data-count="9"],
+  .seat-map[data-count="10"],
+  .seat-map[data-count="11"],
+  .seat-map[data-count="12"],
+  .seat-map[data-count="13"] {
+    width: 100%;
   }
 }

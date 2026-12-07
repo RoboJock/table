@@ -26,7 +26,7 @@ export function seatPlaces(members: MemberDoc[], seatLimit: number, hereIds: Rea
 export function seatPosition(index: number, total: number): { left: string; top: string } {
   const count = Math.max(total, 1);
   const angle = (index / count) * Math.PI * 2 - Math.PI / 2;
-  const radius = count > 16 ? 40 : count > 8 ? 39 : 37;
+  const radius = count >= 9 ? 44 : count >= 6 ? 41 : 36;
   return {
     left: `${50 + Math.cos(angle) * radius}%`,
     top: `${50 + Math.sin(angle) * radius}%`,

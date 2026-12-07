@@ -108,7 +108,9 @@ describe("table helpers", () => {
     assert.equal(cleanUid("abcDEF123"), "abcDEF123");
     assert.throws(() => cleanUid("bad uid"));
     assert.equal(cleanSeatLimit(4), 4);
+    assert.equal(cleanSeatLimit(13), 13);
     assert.throws(() => cleanSeatLimit(0));
+    assert.throws(() => cleanSeatLimit(14));
   });
 
   it("tracks open seats and first-come join eligibility", () => {

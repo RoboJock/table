@@ -110,9 +110,11 @@ export function cleanUid(uid: string): string {
   return trimmed;
 }
 
+export const MAX_SEATS = 13;
+
 export function cleanSeatLimit(value: number): number {
-  if (!Number.isFinite(value) || !Number.isInteger(value) || value < 1 || value > 40) {
-    throw new Error("Choose a seat limit between 1 and 40.");
+  if (!Number.isFinite(value) || !Number.isInteger(value) || value < 1 || value > MAX_SEATS) {
+    throw new Error(`Choose between 1 and ${MAX_SEATS} seats.`);
   }
   return value;
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { FriendLists } from "../lib/friends";
-import { joinPolicyLabel, partitionOwnedTables, readRecentTableIds, seatsRemaining } from "../lib/tables";
+import { joinPolicyLabel, MAX_SEATS, partitionOwnedTables, readRecentTableIds, seatsRemaining } from "../lib/tables";
 import type { JoinCodeDoc, JoinPolicy, TableDoc } from "../lib/types";
 import { useTableApp } from "./AppShell";
 import { Fold } from "./Fold";
@@ -252,7 +252,7 @@ export function Home() {
               <input
                 type="number"
                 min={1}
-                max={40}
+                max={MAX_SEATS}
                 value={seatLimit}
                 onChange={(event) => setSeatLimit(event.target.value)}
                 required
