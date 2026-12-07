@@ -157,6 +157,15 @@ export function TableRoom() {
     setPanel((current) => (current === next ? null : next));
   }
 
+  function changeSeats(next: number) {
+    if (!table) return;
+    const added = next > table.seatLimit;
+    void run(async () => {
+      await backend.updateTableSettings(table.id, table.name, next, table.joinPolicy);
+      setSeatLimit(String(next));
+    }, added ? "Added a seat." : "Removed a seat.");
+  }
+
   const seated = sortMembers(members);
   const hereIds = new Set(presence.map((person) => person.uid));
   const places = seatPlaces(seated, table.seatLimit, hereIds);
@@ -196,6 +205,28 @@ export function TableRoom() {
       <div className="room-stage" data-side={panel ? "open" : "closed"}>
         <div className="room-focus">
           <SeatMap places={places} selectedUid={selected?.uid ?? null} onSelect={setSelectedUid} />
+          {me.role === "owner" && !table.archived ? (
+            <div className="row seat-count">
+              <span className="muted">Seats</span>
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy || table.seatLimit <= table.memberCount}
+                onClick={() => changeSeats(table.seatLimit - 1)}
+              >
+                Fewer
+              </button>
+              <span className="mono">{table.seatLimit}</span>
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy || table.seatLimit >= 40}
+                onClick={() => changeSeats(table.seatLimit + 1)}
+              >
+                More
+              </button>
+            </div>
+          ) : null}
           {selected ? (
             <div className="seat-detail">
               {selected.photo ? <img className="avatar detail" src={selected.photo} alt="" /> : null}

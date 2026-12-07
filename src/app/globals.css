@@ -1013,6 +1013,16 @@ input[type="file"] {
   min-width: 0;
 }
 
+.seat-count {
+  justify-content: center;
+  align-items: center;
+}
+
+.seat-count .mono {
+  min-width: 1.5rem;
+  text-align: center;
+}
+
 .seat-map {
   position: relative;
   width: min(100%, 26rem, calc(100dvh - 24rem));
