@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import type { FriendLists } from "../lib/friends";
 import { joinPolicyLabel, partitionOwnedTables, readRecentTableIds, seatsRemaining } from "../lib/tables";
 import type { JoinCodeDoc, JoinPolicy, TableDoc } from "../lib/types";
 import { useTableApp } from "./AppShell";
@@ -20,6 +21,8 @@ export function Home() {
   const [joinPreview, setJoinPreview] = useState<JoinCodeDoc | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
   const [message, setMessage] = useState("");
+  const [friendEmail, setFriendEmail] = useState("");
+  const [friends, setFriends] = useState<FriendLists>({ friends: [], incoming: [], outgoing: [], invites: [] });
   const [busy, setBusy] = useState(false);
   const [homeAction, setHomeAction] = useState<"create" | "join" | null>(null);
 
@@ -28,15 +31,23 @@ export function Home() {
     setOwned(await backend.listOwnedTables());
   }
 
+  async function refreshFriends() {
+    setFriends(await backend.listFriends());
+  }
+
   useEffect(() => {
     if (!ready || !user) {
       setOwned([]);
       setRecent([]);
+      setFriends({ friends: [], incoming: [], outgoing: [], invites: [] });
       return;
     }
     setRecent(readRecentTableIds(user.id));
     void refreshOwned().catch((error: unknown) => {
       setMessage(error instanceof Error ? error.message : "Couldn't load your tables.");
+    });
+    void refreshFriends().catch((error: unknown) => {
+      setMessage(error instanceof Error ? error.message : "Couldn't load your friends.");
     });
   }, [backend, ready, user]);
 
@@ -136,6 +147,186 @@ export function Home() {
           <h1>Your tables</h1>
           <p className="lede">You’re {user.name}.</p>
         </div>
+      </section>
+
+      {friends.invites.length > 0 ? (
+        <section className="panel stack">
+          <h2>Asked to sit</h2>
+          {friends.invites.map((invite) => (
+            <div className="stack" key={invite.tableId}>
+              <p>
+                {invite.fromName} asked you to sit at {invite.tableName}.
+              </p>
+              <div className="row">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    void (async () => {
+                      setBusy(true);
+                      setMessage("");
+                      try {
+                        await backend.joinTable(invite.tableId);
+                        await backend.declineInvite(invite.tableId);
+                        router.push(`/table?id=${encodeURIComponent(invite.tableId)}`);
+                      } catch (error) {
+                        setMessage(error instanceof Error ? error.message : "Couldn't join that table.");
+                      } finally {
+                        setBusy(false);
+                      }
+                    })();
+                  }}
+                >
+                  Sit down
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    void (async () => {
+                      setBusy(true);
+                      setMessage("");
+                      try {
+                        await backend.declineInvite(invite.tableId);
+                        await refreshFriends();
+                      } catch (error) {
+                        setMessage(error instanceof Error ? error.message : "That didn't work.");
+                      } finally {
+                        setBusy(false);
+                      }
+                    })();
+                  }}
+                >
+                  No thanks
+                </button>
+              </div>
+            </div>
+          ))}
+        </section>
+      ) : null}
+
+      <section className="panel stack">
+        <h2>Friends</h2>
+        {friends.incoming.map((request) => (
+          <div className="stack" key={request.uid}>
+            <p>{request.name} wants to be friends.</p>
+            <div className="row">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  void (async () => {
+                    setBusy(true);
+                    setMessage("");
+                    try {
+                      await backend.acceptFriend(request.uid);
+                      await refreshFriends();
+                    } catch (error) {
+                      setMessage(error instanceof Error ? error.message : "That didn't work.");
+                    } finally {
+                      setBusy(false);
+                    }
+                  })();
+                }}
+              >
+                Accept
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy}
+                onClick={() => {
+                  void (async () => {
+                    setBusy(true);
+                    setMessage("");
+                    try {
+                      await backend.declineFriend(request.uid);
+                      await refreshFriends();
+                    } catch (error) {
+                      setMessage(error instanceof Error ? error.message : "That didn't work.");
+                    } finally {
+                      setBusy(false);
+                    }
+                  })();
+                }}
+              >
+                No thanks
+              </button>
+            </div>
+          </div>
+        ))}
+        {friends.outgoing.map((request) => (
+          <div className="row" key={request.uid}>
+            <p className="muted">Waiting on {request.name}.</p>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => {
+                void (async () => {
+                  setBusy(true);
+                  setMessage("");
+                  try {
+                    await backend.cancelFriendRequest(request.uid);
+                    await refreshFriends();
+                  } catch (error) {
+                    setMessage(error instanceof Error ? error.message : "That didn't work.");
+                  } finally {
+                    setBusy(false);
+                  }
+                })();
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        ))}
+        {friends.friends.length === 0 ? (
+          <p className="muted">No friends yet.</p>
+        ) : (
+          <ul className="table-list">
+            {friends.friends.map((friend) => (
+              <li key={friend.uid}>
+                <strong>{friend.name}</strong>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form
+          className="stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void (async () => {
+              setBusy(true);
+              setMessage("");
+              try {
+                await backend.requestFriend(friendEmail);
+                setFriendEmail("");
+                await refreshFriends();
+                setMessage("Asked them to be friends.");
+              } catch (error) {
+                setMessage(error instanceof Error ? error.message : "That didn't work.");
+              } finally {
+                setBusy(false);
+              }
+            })();
+          }}
+        >
+          <label>
+            Add a friend
+            <input
+              type="email"
+              value={friendEmail}
+              onChange={(event) => setFriendEmail(event.target.value)}
+              placeholder="you@example.com"
+              required
+            />
+          </label>
+          <button type="submit" className="secondary" disabled={busy}>
+            Ask
+          </button>
+        </form>
       </section>
 
       <div className="row home-actions">

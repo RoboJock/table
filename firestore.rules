@@ -85,11 +85,12 @@ service cloud.firestore {
     }
 
     function memberCreateOk(tableId, uid) {
-      return request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'joinedAt'])
+      return request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'joinedAt'])
         && displayNameOk(request.resource.data.displayName)
         && seatNoteOk(request.resource.data.seatNote)
         && emailOk(request.resource.data.email)
         && request.resource.data.noticesMuted is bool
+        && request.resource.data.canInvite == false
         && numberOk(request.resource.data.joinedAt)
         && request.resource.data.role in ['owner', 'member']
         && (
@@ -118,7 +119,26 @@ service cloud.firestore {
         && seatNoteOk(request.resource.data.seatNote)
         && emailOk(request.resource.data.email)
         && request.resource.data.noticesMuted is bool
-        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'joinedAt']);
+        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'joinedAt'])
+        && (
+          !('canInvite' in request.resource.data)
+          || request.resource.data.canInvite == (resource.data.get('canInvite', false) == true)
+        );
+    }
+
+    // Owner turns invite on or off for someone else. The rest of the seat stays put.
+    function ownerSetsInviteOk(tableId) {
+      return isOwner(tableId)
+        && request.auth.uid != resource.id
+        && resource.data.role == 'member'
+        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'joinedAt'])
+        && request.resource.data.canInvite is bool
+        && request.resource.data.displayName == resource.data.displayName
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.seatNote == resource.data.seatNote
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.noticesMuted == resource.data.noticesMuted
+        && request.resource.data.joinedAt == resource.data.joinedAt;
     }
 
     function noticeSubjectOk(value) {
@@ -267,11 +287,12 @@ service cloud.firestore {
     // Same transaction as ownerTransferOk: promote the chosen member, demote the caller.
     function ownerHandsOffRoleOk(tableId) {
       return isOwner(tableId)
-        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'joinedAt'])
+        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'joinedAt'])
         && request.resource.data.displayName == resource.data.displayName
         && request.resource.data.seatNote == resource.data.seatNote
         && request.resource.data.email == resource.data.email
         && request.resource.data.noticesMuted == resource.data.noticesMuted
+        && request.resource.data.canInvite == (resource.data.get('canInvite', false) == true)
         && request.resource.data.joinedAt == resource.data.joinedAt
         && request.resource.data.role in ['owner', 'member']
         && (
@@ -403,6 +424,103 @@ service cloud.firestore {
           == request.resource.data.archived;
     }
 
+    match /userEmails/{email} {
+      allow get: if signedIn() && emailOk(email);
+      allow list: if false;
+      allow create, update: if signedIn()
+        && email == request.auth.token.email
+        && request.resource.data.keys().hasOnly(['uid', 'name'])
+        && request.resource.data.uid == request.auth.uid
+        && displayNameOk(request.resource.data.name);
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list: if false;
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name'])
+        && displayNameOk(request.resource.data.name);
+      allow delete: if false;
+
+      match /requests/{fromUid} {
+        allow get: if signedIn() && (request.auth.uid == uid || request.auth.uid == fromUid);
+        allow list: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn()
+          && request.auth.uid == fromUid
+          && request.auth.uid != uid
+          && request.resource.data.keys().hasOnly(['name', 'createdAt'])
+          && displayNameOk(request.resource.data.name)
+          && numberOk(request.resource.data.createdAt);
+        allow update: if false;
+        allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == fromUid);
+      }
+
+      match /sent/{toUid} {
+        allow get, list: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && request.auth.uid != toUid
+          && request.resource.data.keys().hasOnly(['name', 'createdAt'])
+          && displayNameOk(request.resource.data.name)
+          && numberOk(request.resource.data.createdAt);
+        allow update: if false;
+        allow delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == toUid);
+      }
+
+      match /friends/{otherUid} {
+        allow get, list: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['name', 'since'])
+          && displayNameOk(request.resource.data.name)
+          && numberOk(request.resource.data.since)
+          && (
+            (
+              request.auth.uid == uid
+              && exists(/databases/$(database)/documents/users/$(uid)/requests/$(otherUid))
+              && get(/databases/$(database)/documents/users/$(uid)/requests/$(otherUid)).data.name
+                == request.resource.data.name
+            )
+            || (
+              request.auth.uid == otherUid
+              && exists(/databases/$(database)/documents/users/$(request.auth.uid)/requests/$(uid))
+              && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.name
+                == request.resource.data.name
+            )
+          );
+        allow update: if false;
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+
+      match /invites/{tableId} {
+        allow get, list: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn()
+          && request.auth.uid != uid
+          && request.resource.data.keys().hasOnly(['tableName', 'fromUid', 'fromName', 'createdAt'])
+          && request.resource.data.fromUid == request.auth.uid
+          && nameOk(request.resource.data.tableName)
+          && displayNameOk(request.resource.data.fromName)
+          && numberOk(request.resource.data.createdAt)
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(uid))
+          && exists(/databases/$(database)/documents/tables/$(tableId)/members/$(request.auth.uid))
+          && !exists(/databases/$(database)/documents/tables/$(tableId)/members/$(uid))
+          && tableIsActive(tableId)
+          && get(/databases/$(database)/documents/tables/$(tableId)).data.memberCount
+            < get(/databases/$(database)/documents/tables/$(tableId)).data.seatLimit
+          && get(/databases/$(database)/documents/tables/$(tableId)).data.name
+            == request.resource.data.tableName
+          && get(/databases/$(database)/documents/tables/$(tableId)/members/$(request.auth.uid)).data.displayName
+            == request.resource.data.fromName
+          && (
+            get(/databases/$(database)/documents/tables/$(tableId)).data.ownerId == request.auth.uid
+            || get(/databases/$(database)/documents/tables/$(tableId)/members/$(request.auth.uid)).data.canInvite == true
+          );
+        allow update: if false;
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
     match /joinCodes/{code} {
       // Knowing the code is the gate; signed-in people may look one up by id.
       allow read: if signedIn() && joinCodeOk(code);
@@ -456,7 +574,8 @@ service cloud.firestore {
         allow create: if signedIn() && memberCreateOk(tableId, uid);
 
         allow update: if (isMember(tableId) && memberSelfUpdateOk())
-          || ownerHandsOffRoleOk(tableId);
+          || ownerHandsOffRoleOk(tableId)
+          || ownerSetsInviteOk(tableId);
 
         allow delete: if isOwner(tableId)
           || (signedIn() && request.auth.uid == uid);

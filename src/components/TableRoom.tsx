@@ -6,12 +6,14 @@ import { useEffect, useState } from "react";
 import { formatActivityTime } from "../lib/activity";
 import { canDeleteChat } from "../lib/chat";
 import { fileVisibilityLabel, formatFileSize } from "../lib/files";
+import { mayInvite } from "../lib/friends";
 import { joinPolicyLabel, seatsRemaining, sortMembers } from "../lib/tables";
 import type {
   ActivityDoc,
   ChatMessage,
   FileDoc,
   FileVisibility,
+  FriendDoc,
   JoinPolicy,
   MemberDoc,
   NoticeDoc,
@@ -55,6 +57,8 @@ export function TableRoom() {
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState<SidePanel | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [friendList, setFriendList] = useState<FriendDoc[]>([]);
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
 
   useEffect(() => {
@@ -233,6 +237,20 @@ export function TableRoom() {
                     }}
                   >
                     Remove
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      const next = !selected.canInvite;
+                      void run(
+                        () => backend.setInvitePrivilege(table.id, selected.uid, next),
+                        next ? `${selected.displayName} can invite.` : `${selected.displayName} can't invite now.`,
+                      );
+                    }}
+                  >
+                    {selected.canInvite ? "Stop them inviting" : "Let them invite"}
                   </button>
                 </div>
               ) : null}
@@ -781,6 +799,33 @@ export function TableRoom() {
       </div>
 
       <footer className="room-bar">
+        {inviteOpen && mayInvite(me.role, me.canInvite) ? (
+          <div className="chat-pop">
+            {friendList.filter((friend) => !members.some((member) => member.uid === friend.uid)).length === 0 ? (
+              <p className="muted">No friends left to ask.</p>
+            ) : (
+              friendList
+                .filter((friend) => !members.some((member) => member.uid === friend.uid))
+                .map((friend) => (
+                  <div className="row" key={friend.uid}>
+                    <strong>{friend.name}</strong>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        void run(
+                          () => backend.inviteFriend(table.id, friend.uid),
+                          `Asked ${friend.name} to sit.`,
+                        );
+                      }}
+                    >
+                      Ask them to sit
+                    </button>
+                  </div>
+                ))
+            )}
+          </div>
+        ) : null}
         {chatOpen ? (
           <div className="chat-pop" role="log" aria-label="Table chat">
             {messages.length === 0 ? (
@@ -826,6 +871,25 @@ export function TableRoom() {
                 }}
               >
                 Copy
+              </button>
+            ) : null}
+            {mayInvite(me.role, me.canInvite) ? (
+              <button
+                type="button"
+                className="secondary"
+                aria-expanded={inviteOpen}
+                onClick={() => {
+                  setInviteOpen((open) => !open);
+                  if (!inviteOpen) {
+                    void backend.listFriends().then(
+                      (lists) => setFriendList(lists.friends),
+                      (error: unknown) =>
+                        setMessage(error instanceof Error ? error.message : "Couldn't load your friends."),
+                    );
+                  }
+                }}
+              >
+                Invite
               </button>
             ) : null}
           </div>

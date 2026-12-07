@@ -35,7 +35,29 @@ export type MemberDoc = {
   email: string;
   /** When true, this seat keeps the email but skips notice emails for this table. */
   noticesMuted: boolean;
+  /** Owner can turn this on so this person may invite their own friends. */
+  canInvite: boolean;
   joinedAt: number;
+};
+
+export type FriendDoc = {
+  uid: string;
+  name: string;
+  since: number;
+};
+
+export type FriendRequestDoc = {
+  uid: string;
+  name: string;
+  createdAt: number;
+};
+
+export type TableInviteDoc = {
+  tableId: string;
+  tableName: string;
+  fromUid: string;
+  fromName: string;
+  createdAt: number;
 };
 
 export type NoticeDoc = {

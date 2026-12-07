@@ -198,6 +198,7 @@ export function buildMember(input: {
   seatNote?: string;
   email?: string;
   noticesMuted?: boolean;
+  canInvite?: boolean;
   joinedAt?: number;
 }): MemberDoc {
   return {
@@ -207,6 +208,7 @@ export function buildMember(input: {
     seatNote: cleanSeatNote(input.seatNote ?? ""),
     email: cleanEmail(input.email ?? ""),
     noticesMuted: input.noticesMuted === true,
+    canInvite: input.canInvite === true,
     joinedAt: input.joinedAt ?? Date.now(),
   };
 }
@@ -264,6 +266,7 @@ export function memberPayload(member: MemberDoc): Omit<MemberDoc, "uid"> {
     seatNote: member.seatNote,
     email: member.email,
     noticesMuted: member.noticesMuted,
+    canInvite: member.canInvite === true,
     joinedAt: member.joinedAt,
   };
 }

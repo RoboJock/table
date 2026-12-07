@@ -71,6 +71,7 @@ describe("table helpers", () => {
       seatNote: "DM",
       email: "ada@example.com",
       noticesMuted: false,
+      canInvite: false,
       joinedAt: 11,
     });
   });

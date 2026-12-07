@@ -78,16 +78,20 @@ import {
   tablePayload,
 } from "./tables";
 import type { ConnectionState } from "./offline";
+import { friendEmailKey, friendName, inviteBlock, sortFriends } from "./friends";
 import type {
   ActivityDoc,
   AppUser,
   ChatMessage,
   FileDoc,
   FileVisibility,
+  FriendDoc,
+  FriendRequestDoc,
   JoinCodeDoc,
   JoinPolicy,
   MemberDoc,
   NoticeDoc,
+  TableInviteDoc,
   PresenceDoc,
   TableDoc,
 } from "./types";
@@ -166,6 +170,19 @@ export type Backend = {
   ): Promise<void>;
   deleteFile(tableId: string, fileId: string): Promise<void>;
   openFile(tableId: string, fileId: string): Promise<void>;
+  listFriends(): Promise<{
+    friends: FriendDoc[];
+    incoming: FriendRequestDoc[];
+    outgoing: FriendRequestDoc[];
+    invites: TableInviteDoc[];
+  }>;
+  requestFriend(email: string): Promise<void>;
+  acceptFriend(uid: string): Promise<void>;
+  declineFriend(uid: string): Promise<void>;
+  cancelFriendRequest(uid: string): Promise<void>;
+  inviteFriend(tableId: string, friendUid: string): Promise<void>;
+  declineInvite(tableId: string): Promise<void>;
+  setInvitePrivilege(tableId: string, uid: string, canInvite: boolean): Promise<void>;
 };
 
 export function firebasePublicConfig(): Record<string, string> | null {
@@ -295,6 +312,7 @@ function readMember(uid: string, data: Record<string, unknown>): MemberDoc {
     seatNote: typeof data.seatNote === "string" ? data.seatNote : "",
     email: typeof data.email === "string" ? data.email : "",
     noticesMuted: data.noticesMuted === true,
+    canInvite: data.canInvite === true,
     joinedAt: data.joinedAt,
   };
 }
@@ -653,7 +671,42 @@ function notConfiguredBackend(): Backend {
     async openFile() {
       missing();
     },
+    async listFriends() {
+      return { friends: [], incoming: [], outgoing: [], invites: [] };
+    },
+    async requestFriend() {
+      missing();
+    },
+    async acceptFriend() {
+      missing();
+    },
+    async declineFriend() {
+      missing();
+    },
+    async cancelFriendRequest() {
+      missing();
+    },
+    async inviteFriend() {
+      missing();
+    },
+    async declineInvite() {
+      missing();
+    },
+    async setInvitePrivilege() {
+      missing();
+    },
   };
+}
+
+async function ensureAccount(
+  store: Firestore,
+  user: { uid: string; displayName: string | null; email: string | null },
+) {
+  const name = friendName(user.displayName?.trim() || "Member");
+  await setDoc(doc(store, "users", user.uid), { name });
+  const email = user.email?.trim() ?? "";
+  if (!email) return;
+  await setDoc(doc(store, "userEmails", friendEmailKey(email)), { uid: user.uid, name });
 }
 
 export function createBackend(): Backend {
@@ -665,6 +718,9 @@ export function createBackend(): Backend {
       const { auth: current } = services();
       return onAuthStateChanged(current, (user) => {
         listener(user ? asUser(user) : null);
+        if (!user) return;
+        const { db: store } = services();
+        void ensureAccount(store, user).catch(() => undefined);
       });
     },
     watchConnection(listener) {
@@ -1722,6 +1778,204 @@ export function createBackend(): Backend {
         const objectUrl = URL.createObjectURL(blob);
         window.open(objectUrl, "_blank", "noopener,noreferrer");
         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      } catch (error) {
+        throw friendly(error);
+      }
+    },
+    async listFriends() {
+      try {
+        const user = requireUser();
+        const { db: store } = services();
+        const [friendsSnap, incomingSnap, outgoingSnap, inviteSnap] = await Promise.all([
+          getDocs(collection(store, "users", user.uid, "friends")),
+          getDocs(collection(store, "users", user.uid, "requests")),
+          getDocs(collection(store, "users", user.uid, "sent")),
+          getDocs(collection(store, "users", user.uid, "invites")),
+        ]);
+        const readNamed = (id: string, data: Record<string, unknown>, whenKey: "since" | "createdAt") => {
+          const when = data[whenKey];
+          if (typeof data.name !== "string" || typeof when !== "number") return null;
+          return { uid: id, name: data.name, [whenKey]: when };
+        };
+        return {
+          friends: sortFriends(
+            friendsSnap.docs.flatMap((item) => {
+              const row = readNamed(item.id, item.data(), "since");
+              return row && "since" in row && typeof row.since === "number"
+                ? [{ uid: row.uid, name: row.name, since: row.since }]
+                : [];
+            }),
+          ),
+          incoming: incomingSnap.docs.flatMap((item) => {
+            const row = readNamed(item.id, item.data(), "createdAt");
+            return row && "createdAt" in row && typeof row.createdAt === "number"
+              ? [{ uid: row.uid, name: row.name, createdAt: row.createdAt }]
+              : [];
+          }),
+          outgoing: outgoingSnap.docs.flatMap((item) => {
+            const row = readNamed(item.id, item.data(), "createdAt");
+            return row && "createdAt" in row && typeof row.createdAt === "number"
+              ? [{ uid: row.uid, name: row.name, createdAt: row.createdAt }]
+              : [];
+          }),
+          invites: inviteSnap.docs.flatMap((item) => {
+            const data = item.data();
+            if (
+              typeof data.tableName !== "string" ||
+              typeof data.fromUid !== "string" ||
+              typeof data.fromName !== "string" ||
+              typeof data.createdAt !== "number"
+            ) {
+              return [];
+            }
+            return [
+              {
+                tableId: item.id,
+                tableName: data.tableName,
+                fromUid: data.fromUid,
+                fromName: data.fromName,
+                createdAt: data.createdAt,
+              },
+            ];
+          }),
+        };
+      } catch (error) {
+        throw friendly(error);
+      }
+    },
+    async requestFriend(email) {
+      try {
+        const user = requireUser();
+        const { db: store } = services();
+        await ensureAccount(store, user);
+        const key = friendEmailKey(email);
+        if (user.email && friendEmailKey(user.email) === key) throw new Error("That's you.");
+        const found = await getDoc(doc(store, "userEmails", key));
+        if (!found.exists()) throw new Error("No one has that email yet.");
+        const data = found.data();
+        const uid = typeof data.uid === "string" ? data.uid : "";
+        const name = typeof data.name === "string" ? data.name : "";
+        if (!uid || !name) throw new Error("No one has that email yet.");
+        if (uid === user.uid) throw new Error("That's you.");
+        const [friendSnap, incomingSnap, outgoingSnap] = await Promise.all([
+          getDoc(doc(store, "users", user.uid, "friends", uid)),
+          getDoc(doc(store, "users", user.uid, "requests", uid)),
+          getDoc(doc(store, "users", uid, "requests", user.uid)),
+        ]);
+        if (friendSnap.exists()) throw new Error("You're already friends.");
+        if (incomingSnap.exists()) throw new Error("They already asked you.");
+        if (outgoingSnap.exists()) throw new Error("You already asked them.");
+        const batch = writeBatch(store);
+        const createdAt = Date.now();
+        batch.set(doc(store, "users", uid, "requests", user.uid), {
+          name: friendName(user.displayName || "Member"),
+          createdAt,
+        });
+        batch.set(doc(store, "users", user.uid, "sent", uid), { name, createdAt });
+        await batch.commit();
+      } catch (error) {
+        throw friendly(error);
+      }
+    },
+    async acceptFriend(uid) {
+      try {
+        const user = requireUser();
+        const { db: store } = services();
+        await ensureAccount(store, user);
+        const other = cleanUid(uid);
+        const requestSnap = await getDoc(doc(store, "users", user.uid, "requests", other));
+        if (!requestSnap.exists()) throw new Error("That request isn't here.");
+        const requestName = requestSnap.data().name;
+        if (typeof requestName !== "string") throw new Error("That request isn't here.");
+        const mine = await getDoc(doc(store, "users", user.uid));
+        const myName = typeof mine.data()?.name === "string" ? mine.data()?.name : friendName(user.displayName || "Member");
+        const since = Date.now();
+        const batch = writeBatch(store);
+        batch.set(doc(store, "users", user.uid, "friends", other), { name: requestName, since });
+        batch.set(doc(store, "users", other, "friends", user.uid), { name: myName, since });
+        batch.delete(doc(store, "users", user.uid, "requests", other));
+        batch.delete(doc(store, "users", other, "sent", user.uid));
+        await batch.commit();
+      } catch (error) {
+        throw friendly(error);
+      }
+    },
+    async declineFriend(uid) {
+      try {
+        const user = requireUser();
+        const { db: store } = services();
+        const other = cleanUid(uid);
+        const batch = writeBatch(store);
+        batch.delete(doc(store, "users", user.uid, "requests", other));
+        batch.delete(doc(store, "users", other, "sent", user.uid));
+        await batch.commit();
+      } catch (error) {
+        throw friendly(error);
+      }
+    },
+    async cancelFriendRequest(uid) {
+      try {
+        const user = requireUser();
+        const { db: store } = services();
+        const other = cleanUid(uid);
+        const batch = writeBatch(store);
+        batch.delete(doc(store, "users", other, "requests", user.uid));
+        batch.delete(doc(store, "users", user.uid, "sent", other));
+        await batch.commit();
+      } catch (error) {
+        throw friendly(error);
+      }
+    },
+    async inviteFriend(tableId, friendUid) {
+      try {
+        const user = requireUser();
+        const { db: store } = services();
+        const friend = cleanUid(friendUid);
+        const opened = await this.openTable(tableId);
+        const block = inviteBlock({
+          role: opened.me.role,
+          canInvite: opened.me.canInvite,
+          friends: (await getDoc(doc(store, "users", user.uid, "friends", friend))).exists(),
+          seated: opened.members.some((member) => member.uid === friend),
+          archived: opened.table.archived,
+          full: opened.table.memberCount >= opened.table.seatLimit,
+          self: friend === user.uid,
+        });
+        if (block) throw new Error(block);
+        await setDoc(doc(store, "users", friend, "invites", opened.table.id), {
+          tableName: opened.table.name,
+          fromUid: user.uid,
+          fromName: opened.me.displayName,
+          createdAt: Date.now(),
+        });
+      } catch (error) {
+        throw friendly(error);
+      }
+    },
+    async declineInvite(tableId) {
+      try {
+        const user = requireUser();
+        const { db: store } = services();
+        const id = tableId.trim();
+        if (!id) throw new Error("Choose a table id.");
+        await deleteDoc(doc(store, "users", user.uid, "invites", id));
+      } catch (error) {
+        throw friendly(error);
+      }
+    },
+    async setInvitePrivilege(tableId, uid, canInvite) {
+      try {
+        const user = requireUser();
+        const { db: store } = services();
+        const target = cleanUid(uid);
+        const opened = await this.openTable(tableId);
+        if (opened.me.role !== "owner") throw new Error("Only the owner can do that.");
+        const member = opened.members.find((item) => item.uid === target);
+        if (!member || member.role === "owner") throw new Error("Pick someone else at the table.");
+        await updateDoc(doc(store, "tables", opened.table.id, "members", target), {
+          ...memberPayload(member),
+          canInvite: canInvite === true,
+        });
       } catch (error) {
         throw friendly(error);
       }
