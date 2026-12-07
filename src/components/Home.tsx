@@ -61,7 +61,7 @@ export function Home() {
         <TableMark />
         <h1>Round</h1>
         <p className="lede">Sit down with a small group.</p>
-        <Link className="button" href="/login">
+        <Link className="button" href="/login?mode=signin">
           Sign in to start
         </Link>
       </section>
@@ -487,8 +487,8 @@ export function Home() {
       </section>
 
       {archivedOwned.length > 0 ? (
-        <Fold title="Archived tables" summary={`${archivedOwned.length} archived`}>
-          <p className="muted">These are put away. Restore one to use it again.</p>
+        <Fold title="Inactive tables" summary={`${archivedOwned.length} inactive`}>
+          <p className="muted">These are off.</p>
           <ul className="table-list">
             {archivedOwned.map((table) => (
               <li key={table.id}>
@@ -496,7 +496,7 @@ export function Home() {
                   <Link href={`/table?id=${encodeURIComponent(table.id)}`}>
                     <strong>{table.name}</strong>
                     <span className="mono">
-                      {table.memberCount}/{table.seatLimit} · archived
+                      {table.memberCount}/{table.seatLimit} · inactive
                     </span>
                   </Link>
                   <button
@@ -510,16 +510,16 @@ export function Home() {
                         try {
                           await backend.restoreTable(table.id);
                           await refreshOwned();
-                          setMessage(`Restored “${table.name}”.`);
+                          setMessage(`${table.name} is active.`);
                         } catch (error) {
-                          setMessage(error instanceof Error ? error.message : "Couldn't restore it.");
+                          setMessage(error instanceof Error ? error.message : "Couldn't turn it on.");
                         } finally {
                           setBusy(false);
                         }
                       })();
                     }}
                   >
-                    Restore
+                    Make active
                   </button>
                 </div>
               </li>

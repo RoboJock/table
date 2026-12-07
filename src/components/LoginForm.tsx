@@ -1,13 +1,14 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useTableApp } from "./AppShell";
 
 export function LoginForm() {
   const { backend, user, ready } = useTableApp();
   const router = useRouter();
-  const [mode, setMode] = useState<"create" | "signin">("create");
+  const params = useSearchParams();
+  const [mode, setMode] = useState<"create" | "signin">(params.get("mode") === "signin" ? "signin" : "create");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

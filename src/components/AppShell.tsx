@@ -87,7 +87,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 Sign out
               </button>
             ) : (
-              <Link className="button secondary" href="/login">
+              <Link className="button secondary" href="/login?mode=signin">
                 Sign in
               </Link>
             )}

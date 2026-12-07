@@ -32,5 +32,9 @@ describe("friends", () => {
     assert.equal(inviteBlock({ ...open, seated: true }), "They're already at this table.");
     assert.equal(inviteBlock({ ...open, full: true }), "This table is full.");
     assert.equal(inviteBlock({ ...open, self: true }), "That's you.");
+    assert.equal(
+      inviteBlock({ ...open, archived: true }),
+      "This table is inactive. Ask the owner to turn it back on.",
+    );
   });
 });

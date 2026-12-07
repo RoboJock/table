@@ -878,7 +878,7 @@ export function createBackend(): Backend {
         if (!snap.exists()) throw new Error("No table with that code.");
         const peeked = readJoinCode(normalized, snap.data());
         if (peeked.archived) {
-          throw new Error("This table is archived. Ask the owner to bring it back.");
+          throw new Error("This table is inactive. Ask the owner to turn it back on.");
         }
         return peeked;
       } catch (error) {
@@ -1188,7 +1188,7 @@ export function createBackend(): Backend {
         const opened = await this.openTable(tableId);
         if (opened.me.role !== "owner") throw new Error("Only the owner can change table settings.");
         if (opened.table.archived) {
-          throw new Error("Restore this table before changing settings.");
+          throw new Error("Turn this table on before changing settings.");
         }
         const nextLimit = cleanSeatLimit(seatLimit);
         if (nextLimit < opened.table.memberCount) {
@@ -1226,7 +1226,7 @@ export function createBackend(): Backend {
         const opened = await this.openTable(tableId);
         if (opened.me.role !== "owner") throw new Error("Only the owner can make a new join code.");
         if (opened.table.archived) {
-          throw new Error("Restore this table before making a new join code.");
+          throw new Error("Turn this table on before making a new join code.");
         }
         const nextCode = await allocateJoinCode(store, opened.table.joinCode);
         const next = { ...opened.table, joinCode: nextCode };
@@ -1260,8 +1260,8 @@ export function createBackend(): Backend {
         const user = requireUser();
         const { db: store } = services();
         const opened = await this.openTable(tableId);
-        if (opened.me.role !== "owner") throw new Error("Only the owner can archive this table.");
-        if (opened.table.archived) throw new Error("This table is already archived.");
+        if (opened.me.role !== "owner") throw new Error("Only the owner can turn this table off.");
+        if (opened.table.archived) throw new Error("This table is already inactive.");
         const next: TableDoc = {
           ...opened.table,
           archived: true,
@@ -1276,7 +1276,7 @@ export function createBackend(): Backend {
             type: "archived",
             actorId: user.uid,
             actorName: opened.me.displayName,
-            summary: `${opened.me.displayName} archived this table.`,
+            summary: `${opened.me.displayName} marked this table inactive.`,
           }),
         );
       } catch (error) {
@@ -1288,8 +1288,8 @@ export function createBackend(): Backend {
         const user = requireUser();
         const { db: store } = services();
         const opened = await this.openTable(tableId);
-        if (opened.me.role !== "owner") throw new Error("Only the owner can restore this table.");
-        if (!opened.table.archived) throw new Error("This table is already open.");
+        if (opened.me.role !== "owner") throw new Error("Only the owner can turn this table on.");
+        if (!opened.table.archived) throw new Error("This table is already active.");
         const next: TableDoc = {
           ...opened.table,
           archived: false,
@@ -1304,7 +1304,7 @@ export function createBackend(): Backend {
             type: "restored",
             actorId: user.uid,
             actorName: opened.me.displayName,
-            summary: `${opened.me.displayName} restored this table.`,
+            summary: `${opened.me.displayName} marked this table active.`,
           }),
         );
       } catch (error) {
@@ -1393,7 +1393,7 @@ export function createBackend(): Backend {
           }
           const table = readTable(tableSnap.id, tableSnap.data());
           if (table.archived) {
-            throw new Error("This table is archived. Ask the owner to bring it back.");
+            throw new Error("This table is inactive. Ask the owner to turn it back on.");
           }
           const memberRef = doc(store, "tables", table.id, "members", user.uid);
           const existing = await tx.get(memberRef);

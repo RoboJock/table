@@ -32,7 +32,7 @@ export function inviteBlock(input: {
   if (!mayInvite(input.role, input.canInvite)) return "Only the owner can invite.";
   if (!input.friends) return "Add them as a friend first.";
   if (input.seated) return "They're already at this table.";
-  if (input.archived) return "This table is archived. Ask the owner to bring it back.";
+  if (input.archived) return "This table is inactive. Ask the owner to turn it back on.";
   if (input.full) return "This table is full.";
   return null;
 }

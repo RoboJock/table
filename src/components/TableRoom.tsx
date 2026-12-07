@@ -121,7 +121,7 @@ export function TableRoom() {
       <section className="panel stack">
         <h2>Sign in</h2>
         <p className="muted">Sign in to open this table.</p>
-        <Link className="button" href="/login">
+        <Link className="button" href="/login?mode=signin">
           Sign in
         </Link>
       </section>
@@ -175,7 +175,7 @@ export function TableRoom() {
           <p className="muted">
             {joinPolicyLabel(table.joinPolicy)} · {table.memberCount}/{table.seatLimit} seated
             {seatsRemaining(table) === 0 ? " · full" : ` · ${seatsRemaining(table)} open`}
-            {table.archived ? " · archived" : ""}
+            {table.archived ? " · inactive" : " · active"}
             {live ? " · live" : ""}
           </p>
         </div>
@@ -185,7 +185,7 @@ export function TableRoom() {
       </header>
 
       {table.archived ? (
-        <p className="status">This table is archived. Nobody can join until it’s restored.</p>
+        <p className="status">This table is inactive. Nobody can join until the owner turns it on.</p>
       ) : null}
       {message ? (
         <p className="status" role="status">
@@ -432,7 +432,7 @@ export function TableRoom() {
                 {me.role === "owner" ? (
                   <Fold
                     title="Settings"
-                    summary={`${table.name} · ${table.seatLimit} seats · ${joinPolicyLabel(table.joinPolicy)}`}
+                    summary={`${table.archived ? "Inactive" : "Active"} · ${table.seatLimit} seats`}
                   >
                     <form
                       className="stack"
@@ -444,7 +444,32 @@ export function TableRoom() {
                         );
                       }}
                     >
-                      {table.archived ? <p className="muted">Restore this table before changing settings.</p> : null}
+                      <div className="row">
+                        <p className="muted">{table.archived ? "This table is inactive." : "This table is active."}</p>
+                        {table.archived ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                              void run(() => backend.restoreTable(table.id), "This table is active.");
+                            }}
+                          >
+                            Make active
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="secondary"
+                            disabled={busy}
+                            onClick={() => {
+                              void run(() => backend.archiveTable(table.id), "This table is inactive.");
+                            }}
+                          >
+                            Make inactive
+                          </button>
+                        )}
+                      </div>
+                      {table.archived ? <p className="muted">Turn this table on before changing settings.</p> : null}
                       <div className="field-pair">
                         <label>
                           Table name
@@ -735,47 +760,15 @@ export function TableRoom() {
                 </Fold>
 
                 {me.role === "owner" ? (
-                  <Fold title="Share" summary={table.archived ? "Restore, or delete forever" : "Archive, or delete forever"}>
-                    {table.archived ? (
-                      <p className="muted">Restore it, or delete it for good.</p>
-                    ) : (
-                      <p className="muted">The code is in the bar. Archive keeps the seats and turns the code off.</p>
-                    )}
+                  <Fold title="Delete" summary="Delete forever">
+                    <p className="muted">Make it inactive if you might want it back.</p>
                     <div className="row">
-                      {table.archived ? (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => {
-                            void run(() => backend.restoreTable(table.id), "Table restored.");
-                          }}
-                        >
-                          Restore table
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="secondary"
-                          disabled={busy}
-                          onClick={() => {
-                            void run(() => backend.archiveTable(table.id), "Table archived.");
-                          }}
-                        >
-                          Archive table
-                        </button>
-                      )}
                       <button
                         type="button"
                         className="danger"
                         disabled={busy}
                         onClick={() => {
-                          if (
-                            !window.confirm(
-                              table.archived
-                                ? "Delete this archived table and every seat?"
-                                : "Delete this table and every seat? Archive it if you might want it back.",
-                            )
-                          ) {
+                          if (!window.confirm("Delete this table and every seat?")) {
                             return;
                           }
                           void run(async () => {

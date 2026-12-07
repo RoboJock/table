@@ -40,7 +40,7 @@ export function AccountPage() {
       <section className="panel stack">
         <h2>Account</h2>
         <p className="muted">Sign in to see your account.</p>
-        <Link className="button" href="/login">
+        <Link className="button" href="/login?mode=signin">
           Sign in
         </Link>
       </section>
@@ -192,7 +192,7 @@ export function AccountPage() {
                 <strong>{table.name}</strong>
                 <span className="muted">
                   {table.role === "owner" ? "Owner" : "Member"}
-                  {table.archived ? " · archived" : ""}
+                  {table.archived ? " · inactive" : " · active"}
                 </span>
               </Link>
             </li>
