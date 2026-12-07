@@ -327,9 +327,7 @@ export function TableRoom() {
                 </div>
               ) : null}
             </div>
-          ) : (
-            <p className="muted seat-hint">Pick a seat to see their note.</p>
-          )}
+          ) : null}
         </div>
 
         {panel ? (

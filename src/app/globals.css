@@ -965,7 +965,7 @@ input[type="file"] {
 .room {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 1.35rem;
   height: calc(100dvh - 7rem);
   min-height: 0;
   overflow: hidden;
@@ -1060,14 +1060,14 @@ input[type="file"] {
 
 .seat-map {
   position: relative;
-  width: min(100%, 24rem);
+  width: min(100%, 24rem, calc(100dvh - 20rem));
   aspect-ratio: 1;
 }
 
 .seat-map[data-count="6"],
 .seat-map[data-count="7"],
 .seat-map[data-count="8"] {
-  width: min(100%, 34rem);
+  width: min(100%, 34rem, calc(100dvh - 18rem));
 }
 
 .seat-map[data-count="9"],
@@ -1075,7 +1075,7 @@ input[type="file"] {
 .seat-map[data-count="11"],
 .seat-map[data-count="12"],
 .seat-map[data-count="13"] {
-  width: min(100%, 46rem);
+  width: min(100%, 46rem, calc(100dvh - 16rem));
 }
 
 .seat-map[data-count="9"] .seat-table,
@@ -1144,7 +1144,6 @@ input[type="file"] {
 
 .seat-chip.here {
   border-color: var(--spruce);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--spruce) 22%, transparent);
 }
 
 button.seat-chip.selected {
@@ -1272,8 +1271,7 @@ button.seat-chip.selected {
   flex-wrap: wrap;
 }
 
-.seat-detail p,
-.seat-hint {
+.seat-detail p {
   margin: 0;
 }
 
@@ -1303,7 +1301,6 @@ button.seat-chip.selected {
   padding: 0.5rem 0.65rem 0.55rem;
   display: grid;
   gap: 0.4rem;
-  box-shadow: 0 -8px 24px color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
 .room-bar-row,
@@ -1390,6 +1387,6 @@ button.seat-chip.selected {
   .seat-map[data-count="11"],
   .seat-map[data-count="12"],
   .seat-map[data-count="13"] {
-    width: 100%;
+    width: min(100%, calc(100dvh - 18rem));
   }
 }
