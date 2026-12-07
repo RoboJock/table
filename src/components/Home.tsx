@@ -362,7 +362,6 @@ export function Home() {
                   <strong>{table.name}</strong>
                   <span className="mono">
                     {table.memberCount}/{table.seatLimit}
-                    {table.joinCode ? ` · code ${table.joinCode}` : ""}
                   </span>
                 </Link>
               </li>
