@@ -12,6 +12,7 @@
     }
   ],
   "hosting": {
+    "site": "shared-table-b46f",
     "public": "out",
     "cleanUrls": true,
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
