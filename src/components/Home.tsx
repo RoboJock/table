@@ -10,6 +10,26 @@ import { useTableApp } from "./AppShell";
 import { Fold } from "./Fold";
 import { TableMark } from "./TableMark";
 
+function HomeIntro({ signedIn }: { signedIn: boolean }) {
+  return (
+    <section className="landing">
+      <TableMark />
+      <h1>Round</h1>
+      <p className="lede">Sit down with a small group.</p>
+      <ul className="intro-lines">
+        <li>Start a table and choose the seats.</li>
+        <li>Invite a friend, or hand them the code.</li>
+        <li>Sit down and talk.</li>
+      </ul>
+      {signedIn ? null : (
+        <Link className="button" href="/login?mode=signin">
+          Sign in to start
+        </Link>
+      )}
+    </section>
+  );
+}
+
 export function Home() {
   const { backend, user, ready } = useTableApp();
   const router = useRouter();
@@ -21,7 +41,6 @@ export function Home() {
   const [joinPreview, setJoinPreview] = useState<JoinCodeDoc | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
   const [message, setMessage] = useState("");
-  const [friendEmail, setFriendEmail] = useState("");
   const [friends, setFriends] = useState<FriendLists>({ friends: [], incoming: [], outgoing: [], invites: [] });
   const [busy, setBusy] = useState(false);
   const [homeAction, setHomeAction] = useState<"create" | "join" | null>(null);
@@ -56,16 +75,7 @@ export function Home() {
   if (!ready) return <p className="status">Loading…</p>;
 
   if (!user) {
-    return (
-      <section className="landing">
-        <TableMark />
-        <h1>Round</h1>
-        <p className="lede">Sit down with a small group.</p>
-        <Link className="button" href="/login?mode=signin">
-          Sign in to start
-        </Link>
-      </section>
-    );
+    return <HomeIntro signedIn={false} />;
   }
 
   async function createTable(event: React.FormEvent) {
@@ -141,12 +151,10 @@ export function Home() {
 
   return (
     <div className="home stack">
-      <section className="landing signed-in">
-        <TableMark size="hero" />
-        <div>
-          <h1>Your tables</h1>
-          <p className="lede">You’re {user.name}.</p>
-        </div>
+      <HomeIntro signedIn />
+      <section className="stack your-tables">
+        <h2>Your tables</h2>
+        <p className="lede">You’re {user.name}.</p>
       </section>
 
       {friends.invites.length > 0 ? (
@@ -206,129 +214,6 @@ export function Home() {
         </section>
       ) : null}
 
-      <section className="panel stack">
-        <h2>Friends</h2>
-        {friends.incoming.map((request) => (
-          <div className="stack" key={request.uid}>
-            <p>{request.name} wants to be friends.</p>
-            <div className="row">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  void (async () => {
-                    setBusy(true);
-                    setMessage("");
-                    try {
-                      await backend.acceptFriend(request.uid);
-                      await refreshFriends();
-                    } catch (error) {
-                      setMessage(error instanceof Error ? error.message : "That didn't work.");
-                    } finally {
-                      setBusy(false);
-                    }
-                  })();
-                }}
-              >
-                Accept
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy}
-                onClick={() => {
-                  void (async () => {
-                    setBusy(true);
-                    setMessage("");
-                    try {
-                      await backend.declineFriend(request.uid);
-                      await refreshFriends();
-                    } catch (error) {
-                      setMessage(error instanceof Error ? error.message : "That didn't work.");
-                    } finally {
-                      setBusy(false);
-                    }
-                  })();
-                }}
-              >
-                No thanks
-              </button>
-            </div>
-          </div>
-        ))}
-        {friends.outgoing.map((request) => (
-          <div className="row" key={request.uid}>
-            <p className="muted">Waiting on {request.name}.</p>
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy}
-              onClick={() => {
-                void (async () => {
-                  setBusy(true);
-                  setMessage("");
-                  try {
-                    await backend.cancelFriendRequest(request.uid);
-                    await refreshFriends();
-                  } catch (error) {
-                    setMessage(error instanceof Error ? error.message : "That didn't work.");
-                  } finally {
-                    setBusy(false);
-                  }
-                })();
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        ))}
-        {friends.friends.length === 0 ? (
-          <p className="muted">No friends yet.</p>
-        ) : (
-          <ul className="table-list">
-            {friends.friends.map((friend) => (
-              <li key={friend.uid}>
-                <strong>{friend.name}</strong>
-              </li>
-            ))}
-          </ul>
-        )}
-        <form
-          className="stack"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void (async () => {
-              setBusy(true);
-              setMessage("");
-              try {
-                await backend.requestFriend(friendEmail);
-                setFriendEmail("");
-                await refreshFriends();
-                setMessage("Asked them to be friends.");
-              } catch (error) {
-                setMessage(error instanceof Error ? error.message : "That didn't work.");
-              } finally {
-                setBusy(false);
-              }
-            })();
-          }}
-        >
-          <label>
-            Add a friend
-            <input
-              type="email"
-              value={friendEmail}
-              onChange={(event) => setFriendEmail(event.target.value)}
-              placeholder="you@example.com"
-              required
-            />
-          </label>
-          <button type="submit" className="secondary" disabled={busy}>
-            Ask
-          </button>
-        </form>
-      </section>
-
       <div className="row home-actions">
         <button
           type="button"
@@ -336,7 +221,7 @@ export function Home() {
           aria-expanded={homeAction === "create"}
           onClick={() => setHomeAction((current) => (current === "create" ? null : "create"))}
         >
-          Create a table
+          Create
         </button>
         <button
           type="button"
@@ -344,12 +229,12 @@ export function Home() {
           aria-expanded={homeAction === "join"}
           onClick={() => setHomeAction((current) => (current === "join" ? null : "join"))}
         >
-          Join with a code
+          Join
         </button>
       </div>
 
       {homeAction === "create" ? (
-      <section className="panel stack">
+      <section className="panel stack" id="create-table">
         <form className="stack" onSubmit={(event) => void createTable(event)}>
           <div className="field-pair">
             <label>
@@ -411,7 +296,7 @@ export function Home() {
       ) : null}
 
       {homeAction === "join" ? (
-      <section className="panel stack">
+      <section className="panel stack" id="join-code">
         <p className="muted">Type the 6-character code. If you’re already at that table, it opens.</p>
         <form className="stack" onSubmit={(event) => void lookUpCode(event)}>
           <label>
