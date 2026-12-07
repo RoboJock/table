@@ -1,0 +1,14 @@
+---
+description: Commit finished work without waiting to be asked
+alwaysApply: true
+---
+
+# Commit finished work
+
+Jaden asked for this. After a requested change is finished, commit it on the current branch. Do not wait for a separate "commit" message.
+
+- Still do not push unless Jaden asks.
+- Do not commit secrets: `.env.local`, tokens, or service-account JSON.
+- Do not create an empty commit.
+- Leave unrelated files out of the commit.
+- Write a short commit message in the same style as recent commits on this repo.
