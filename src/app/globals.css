@@ -850,20 +850,20 @@ input[type="file"] {
 }
 
 .seat-table .table-shadow {
-  fill: color-mix(in srgb, var(--spruce) 18%, transparent);
+  fill: color-mix(in srgb, var(--mark-table) 55%, black);
 }
 
 .seat-table .table-side {
-  fill: var(--spruce-deep);
+  fill: color-mix(in srgb, var(--mark-table) 72%, black);
 }
 
 .seat-table .table-top {
-  fill: var(--spruce);
+  fill: var(--mark-table);
 }
 
 .seat-table .table-inlay {
   fill: none;
-  stroke: color-mix(in srgb, var(--paper) 70%, white);
+  stroke: var(--mark-seat);
   stroke-width: 2;
 }
 
