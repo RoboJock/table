@@ -154,7 +154,6 @@ export function Home() {
       <HomeIntro signedIn />
       <section className="stack your-tables">
         <h2>Your tables</h2>
-        <p className="lede">You’re {user.name}.</p>
       </section>
 
       {friends.invites.length > 0 ? (
