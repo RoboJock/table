@@ -172,6 +172,7 @@ export function buildTable(input: {
   archived?: boolean;
   archivedAt?: number;
   createdAt?: number;
+  welcome?: string;
 }): TableDoc {
   const seatLimit = cleanSeatLimit(input.seatLimit);
   const memberCount = input.memberCount ?? 1;
@@ -191,7 +192,14 @@ export function buildTable(input: {
     archived,
     archivedAt,
     createdAt: input.createdAt ?? Date.now(),
+    welcome: cleanWelcome(input.welcome ?? ""),
   };
+}
+
+export function cleanWelcome(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed.length > 500) throw new Error("Keep the welcome under 500 characters.");
+  return trimmed;
 }
 
 export function buildMember(input: {
@@ -203,6 +211,7 @@ export function buildMember(input: {
   noticesMuted?: boolean;
   canInvite?: boolean;
   canNotice?: boolean;
+  pingMoves?: boolean;
   photo?: string;
   joinedAt?: number;
 }): MemberDoc {
@@ -215,6 +224,7 @@ export function buildMember(input: {
     noticesMuted: input.noticesMuted === true,
     canInvite: input.canInvite === true,
     canNotice: input.canNotice === true,
+    pingMoves: input.pingMoves !== false,
     photo: cleanPhoto(input.photo ?? ""),
     joinedAt: input.joinedAt ?? Date.now(),
   };
@@ -249,6 +259,7 @@ export function tablePayload(table: TableDoc): Omit<TableDoc, "id"> {
     archived: table.archived,
     archivedAt: table.archivedAt,
     createdAt: table.createdAt,
+    welcome: table.welcome || "",
   };
 }
 
@@ -263,6 +274,7 @@ export function tableFieldsForCountBump(table: TableDoc, memberCount: number): O
     archived: table.archived,
     archivedAt: table.archivedAt,
     createdAt: table.createdAt,
+    welcome: table.welcome || "",
   };
 }
 
@@ -275,6 +287,7 @@ export function memberPayload(member: MemberDoc): Omit<MemberDoc, "uid"> {
     noticesMuted: member.noticesMuted,
     canInvite: member.canInvite === true,
     canNotice: member.canNotice === true,
+    pingMoves: member.pingMoves !== false,
     photo: member.photo || "",
     joinedAt: member.joinedAt,
   };

@@ -73,9 +73,10 @@ service cloud.firestore {
     function tableDataOk(data) {
       return data.keys().hasOnly([
           'name', 'ownerId', 'joinCode', 'seatLimit', 'joinPolicy', 'memberCount',
-          'archived', 'archivedAt', 'createdAt'
+          'archived', 'archivedAt', 'createdAt', 'welcome'
         ])
         && nameOk(data.name)
+        && welcomeOk(data.welcome)
         && joinCodeOk(data.joinCode)
         && seatLimitOk(data.seatLimit)
         && joinPolicyOk(data.joinPolicy)
@@ -90,6 +91,10 @@ service cloud.firestore {
         && data.memberCount <= data.seatLimit;
     }
 
+    function welcomeOk(value) {
+      return value is string && value.size() <= 500;
+    }
+
     function photoOk(value) {
       return value is string
         && value.size() <= 80000
@@ -101,13 +106,14 @@ service cloud.firestore {
     }
 
     function memberCreateOk(tableId, uid) {
-      return request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'canNotice', 'photo', 'joinedAt'])
+      return request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'canNotice', 'pingMoves', 'photo', 'joinedAt'])
         && displayNameOk(request.resource.data.displayName)
         && seatNoteOk(request.resource.data.seatNote)
         && emailOk(request.resource.data.email)
         && request.resource.data.noticesMuted is bool
         && request.resource.data.canInvite == false
         && request.resource.data.canNotice == false
+        && request.resource.data.pingMoves is bool
         && photoOk(request.resource.data.photo)
         && numberOk(request.resource.data.joinedAt)
         && request.resource.data.role in ['owner', 'member']
@@ -137,7 +143,8 @@ service cloud.firestore {
         && seatNoteOk(request.resource.data.seatNote)
         && emailOk(request.resource.data.email)
         && request.resource.data.noticesMuted is bool
-        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'canNotice', 'photo', 'joinedAt'])
+        && request.resource.data.get('pingMoves', true) is bool
+        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'canNotice', 'pingMoves', 'photo', 'joinedAt'])
         && (
           !('canInvite' in request.resource.data)
           || request.resource.data.canInvite == (resource.data.get('canInvite', false) == true)
@@ -154,9 +161,10 @@ service cloud.firestore {
       return isOwner(tableId)
         && request.auth.uid != resource.id
         && resource.data.role == 'member'
-        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'canNotice', 'photo', 'joinedAt'])
+        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'canNotice', 'pingMoves', 'photo', 'joinedAt'])
         && request.resource.data.canInvite is bool
         && request.resource.data.canNotice == (resource.data.get('canNotice', false) == true)
+        && request.resource.data.get('pingMoves', true) == (resource.data.get('pingMoves', true) == true)
         && request.resource.data.displayName == resource.data.displayName
         && request.resource.data.role == resource.data.role
         && request.resource.data.seatNote == resource.data.seatNote
@@ -171,9 +179,10 @@ service cloud.firestore {
       return isOwner(tableId)
         && request.auth.uid != resource.id
         && resource.data.role == 'member'
-        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'canNotice', 'photo', 'joinedAt'])
+        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'canNotice', 'pingMoves', 'photo', 'joinedAt'])
         && request.resource.data.canNotice is bool
         && request.resource.data.canInvite == (resource.data.get('canInvite', false) == true)
+        && request.resource.data.get('pingMoves', true) == (resource.data.get('pingMoves', true) == true)
         && request.resource.data.displayName == resource.data.displayName
         && request.resource.data.role == resource.data.role
         && request.resource.data.seatNote == resource.data.seatNote
@@ -320,6 +329,7 @@ service cloud.firestore {
         && request.resource.data.seatLimit == resource.data.seatLimit
         && request.resource.data.joinPolicy == resource.data.joinPolicy
         && request.resource.data.joinCode == resource.data.joinCode
+        && request.resource.data.get('welcome', '') == resource.data.get('welcome', '')
         && request.resource.data.memberCount == resource.data.memberCount
         && request.resource.data.archived == resource.data.archived
         && request.resource.data.archivedAt == resource.data.archivedAt
@@ -329,13 +339,14 @@ service cloud.firestore {
     // Same transaction as ownerTransferOk: promote the chosen member, demote the caller.
     function ownerHandsOffRoleOk(tableId) {
       return isOwner(tableId)
-        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'canNotice', 'photo', 'joinedAt'])
+        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'canNotice', 'pingMoves', 'photo', 'joinedAt'])
         && request.resource.data.displayName == resource.data.displayName
         && request.resource.data.seatNote == resource.data.seatNote
         && request.resource.data.email == resource.data.email
         && request.resource.data.noticesMuted == resource.data.noticesMuted
         && request.resource.data.canInvite == (resource.data.get('canInvite', false) == true)
         && request.resource.data.canNotice == (resource.data.get('canNotice', false) == true)
+        && request.resource.data.get('pingMoves', true) == (resource.data.get('pingMoves', true) == true)
         && request.resource.data.get('photo', '') == resource.data.get('photo', '')
         && request.resource.data.joinedAt == resource.data.joinedAt
         && request.resource.data.role in ['owner', 'member']
@@ -365,6 +376,7 @@ service cloud.firestore {
         && request.resource.data.joinCode == resource.data.joinCode
         && request.resource.data.archived == resource.data.archived
         && request.resource.data.archivedAt == resource.data.archivedAt
+        && request.resource.data.get('welcome', '') == resource.data.get('welcome', '')
         && nameOk(request.resource.data.name)
         && joinCodeOk(request.resource.data.joinCode)
         && joinPolicyOk(request.resource.data.joinPolicy)
@@ -667,6 +679,34 @@ service cloud.firestore {
         allow update: if isMember(tableId) && fileUpdateOk();
         allow delete: if isOwner(tableId)
           || (isMember(tableId) && resource.data.ownerId == request.auth.uid);
+
+        match /parts/{partId} {
+          function parentFile() {
+            return get(/databases/$(database)/documents/tables/$(tableId)/files/$(fileId)).data;
+          }
+
+          allow read: if isMember(tableId) && (
+            parentFile().ownerId == request.auth.uid
+            || parentFile().visibility == 'table'
+            || (
+              parentFile().visibility == 'shared'
+              && request.auth.uid in parentFile().sharedWith
+            )
+          );
+          allow create: if isMember(tableId)
+            && parentFile().ownerId == request.auth.uid
+            && request.resource.data.keys().hasOnly(['index', 'data'])
+            && request.resource.data.index is int
+            && request.resource.data.index >= 0
+            && request.resource.data.index < 12
+            && request.resource.data.data is string
+            && request.resource.data.data.size() > 0
+            && request.resource.data.data.size() <= 900000
+            && partId == string(request.resource.data.index);
+          allow update: if false;
+          allow delete: if isOwner(tableId)
+            || (isMember(tableId) && parentFile().ownerId == request.auth.uid);
+        }
       }
 
       match /activity/{activityId} {
@@ -681,7 +721,8 @@ service cloud.firestore {
 
         allow create: if isMember(tableId)
           && request.resource.data.keys().hasOnly([
-            'body', 'authorId', 'authorName', 'createdAt', 'link', 'fileId', 'fileName'
+            'body', 'authorId', 'authorName', 'createdAt', 'link', 'fileId', 'fileName',
+            'replyTo', 'replyName', 'replyBody', 'reactions'
           ])
           && request.resource.data.authorId == request.auth.uid
           && request.resource.data.body is string
@@ -699,9 +740,22 @@ service cloud.firestore {
           && request.resource.data.fileId is string
           && request.resource.data.fileId.size() <= 40
           && request.resource.data.fileName is string
-          && request.resource.data.fileName.size() <= 80;
+          && request.resource.data.fileName.size() <= 80
+          && request.resource.data.replyTo is string
+          && request.resource.data.replyTo.size() <= 40
+          && request.resource.data.replyName is string
+          && request.resource.data.replyName.size() <= 40
+          && request.resource.data.replyBody is string
+          && request.resource.data.replyBody.size() <= 80
+          && request.resource.data.reactions is map
+          && request.resource.data.reactions.size() == 0;
 
-        allow update: if false;
+        allow update: if isMember(tableId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+          && request.resource.data.reactions is map
+          && request.resource.data.reactions.size() <= 40
+          && request.resource.data.reactions.values().hasOnly(['👍', '😄', '❓', '👀'])
+          && request.resource.data.reactions.diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid]);
 
         allow delete: if isOwner(tableId)
           || (isMember(tableId) && resource.data.authorId == request.auth.uid);

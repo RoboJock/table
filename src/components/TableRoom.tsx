@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { formatActivityTime } from "../lib/activity";
-import { canDeleteChat, linkify } from "../lib/chat";
+import { canDeleteChat, CHAT_REACTIONS, linkify } from "../lib/chat";
 import { MAX_FILE_BYTES } from "../lib/files";
 import { mayInvite } from "../lib/friends";
 import { canSendNotice, joinPolicyLabel, MAX_SEATS, seatsRemaining, sortMembers } from "../lib/tables";
@@ -44,10 +44,14 @@ export function TableRoom() {
   const [rename, setRename] = useState("");
   const [seatLimit, setSeatLimit] = useState("4");
   const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>("inviteOnly");
+  const [welcomeDraft, setWelcomeDraft] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [seatNote, setSeatNote] = useState("");
   const [email, setEmail] = useState("");
   const [noticesMuted, setNoticesMuted] = useState(false);
+  const [pingMoves, setPingMoves] = useState(true);
+  const [showWelcome, setShowWelcome] = useState(false);
+  const [reply, setReply] = useState<ChatMessage | null>(null);
   const [noticeSubject, setNoticeSubject] = useState("");
   const [noticeBody, setNoticeBody] = useState("");
   const [message, setMessage] = useState("");
@@ -102,10 +106,13 @@ export function TableRoom() {
         setRename(snapshot.table.name);
         setSeatLimit(String(snapshot.table.seatLimit));
         setJoinPolicy(snapshot.table.joinPolicy);
+        setWelcomeDraft(snapshot.table.welcome);
         setDisplayName(snapshot.me.displayName);
         setSeatNote(snapshot.me.seatNote);
         setEmail(snapshot.me.email || user.email || "");
         setNoticesMuted(snapshot.me.noticesMuted);
+        setPingMoves(snapshot.me.pingMoves !== false);
+        setShowWelcome(Boolean(snapshot.table.welcome.trim()));
       }
       setLive(true);
     });
@@ -113,6 +120,48 @@ export function TableRoom() {
       unsub();
     };
   }, [backend, ready, user, tableId]);
+
+  const presenceNames = useRef<Map<string, string>>(new Map());
+  const seenPresence = useRef<Set<string> | null>(null);
+
+  useEffect(() => {
+    seenPresence.current = null;
+    presenceNames.current = new Map();
+  }, [tableId]);
+
+  useEffect(() => {
+    if (!table || table.id !== tableId) return;
+    for (const person of presence) presenceNames.current.set(person.uid, person.displayName);
+    const now = new Set(presence.map((person) => person.uid));
+    if (seenPresence.current === null) {
+      seenPresence.current = now;
+      return;
+    }
+    const previous = seenPresence.current;
+    seenPresence.current = now;
+    if (!me || me.pingMoves === false) return;
+    const lines: string[] = [];
+    for (const uid of now) {
+      if (!previous.has(uid) && uid !== me.uid) {
+        lines.push(`${presenceNames.current.get(uid) || "Someone"} is here.`);
+      }
+    }
+    for (const uid of previous) {
+      if (!now.has(uid) && uid !== me.uid) {
+        lines.push(`${presenceNames.current.get(uid) || "Someone"} left.`);
+      }
+    }
+    if (!lines.length) return;
+    const text = lines.join(" ");
+    setMessage(text);
+    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      try {
+        new Notification("Round", { body: text });
+      } catch {
+        // The page still shows the line if the browser blocks the notice.
+      }
+    }
+  }, [presence, me, table, tableId]);
 
   if (!tableId) {
     return (
@@ -170,7 +219,7 @@ export function TableRoom() {
   function changeSeats(next: number) {
     if (!table || next === table.seatLimit) return;
     void run(async () => {
-      await backend.updateTableSettings(table.id, table.name, next, table.joinPolicy);
+      await backend.updateTableSettings(table.id, table.name, next, table.joinPolicy, table.welcome);
       setSeatLimit(String(next));
     }, "Seats saved.");
   }
@@ -205,6 +254,14 @@ export function TableRoom() {
       <header className="room-head">
         <div>
           <h2>{table.name}</h2>
+          {showWelcome && table.welcome ? (
+            <div className="welcome-pop" role="dialog" aria-label="Welcome">
+              <p>{table.welcome}</p>
+              <button type="button" onClick={() => setShowWelcome(false)}>
+                Okay
+              </button>
+            </div>
+          ) : null}
           <p className="muted">
             {joinPolicyLabel(table.joinPolicy)} · {table.memberCount}/{table.seatLimit} seated
             {seatsRemaining(table) === 0 ? " · full" : ` · ${seatsRemaining(table)} open`}
@@ -395,10 +452,16 @@ export function TableRoom() {
                 className="stack"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  void run(
-                    () => backend.updateSeat(table.id, displayName, seatNote, email, noticesMuted),
-                    "Seat saved.",
-                  );
+                  void run(async () => {
+                    if (
+                      pingMoves &&
+                      typeof Notification !== "undefined" &&
+                      Notification.permission === "default"
+                    ) {
+                      await Notification.requestPermission();
+                    }
+                    await backend.updateSeat(table.id, displayName, seatNote, email, noticesMuted, pingMoves);
+                  }, "Seat saved.");
                 }}
               >
                 <label>
@@ -437,6 +500,17 @@ export function TableRoom() {
                   <span>
                     <strong>Mute reminders for this table</strong>
                     <span className="muted"> We’ll keep the address, and skip reminder emails.</span>
+                  </span>
+                </label>
+                <label className="choice">
+                  <input
+                    type="checkbox"
+                    checked={pingMoves}
+                    onChange={(event) => setPingMoves(event.target.checked)}
+                  />
+                  <span>
+                    <strong>Ping me when someone comes or goes</strong>
+                    <span className="muted"> You’ll see it here, and in a browser notice if you allow it.</span>
                   </span>
                 </label>
                 <button type="submit" disabled={busy}>
@@ -579,7 +653,14 @@ export function TableRoom() {
                       onSubmit={(event) => {
                         event.preventDefault();
                         void run(
-                          () => backend.updateTableSettings(table.id, rename, Number(seatLimit), joinPolicy),
+                          () =>
+                            backend.updateTableSettings(
+                              table.id,
+                              rename,
+                              Number(seatLimit),
+                              joinPolicy,
+                              welcomeDraft,
+                            ),
                           "Table settings saved.",
                         );
                       }}
@@ -659,6 +740,15 @@ export function TableRoom() {
                           </span>
                         </label>
                       </fieldset>
+                      <label>
+                        Welcome message
+                        <textarea
+                          value={welcomeDraft}
+                          onChange={(event) => setWelcomeDraft(event.target.value)}
+                          maxLength={500}
+                          placeholder="People see this when they open the table."
+                        />
+                      </label>
                       <div className="row">
                         <button type="submit" disabled={busy}>
                           Save settings
@@ -841,6 +931,9 @@ export function TableRoom() {
                       {item.authorId === table.ownerId ? <CrownIcon /> : null}
                     </strong>
                     <span className="muted">{formatActivityTime(item.createdAt)}</span>
+                    <button type="button" className="secondary chat-remove" onClick={() => setReply(item)}>
+                      Reply
+                    </button>
                     {canDeleteChat(me.uid, me.role, item) ? (
                       <button
                         type="button"
@@ -854,6 +947,11 @@ export function TableRoom() {
                       </button>
                     ) : null}
                   </header>
+                  {item.replyTo ? (
+                    <p className="chat-reply muted">
+                      {item.replyName}: {item.replyBody}
+                    </p>
+                  ) : null}
                   <p>
                     {linkify(item.body).map((part, index) =>
                       part.kind === "link" ? (
@@ -887,6 +985,30 @@ export function TableRoom() {
                       {item.fileName || "Open file"}
                     </button>
                   ) : null}
+                  <div className="chat-reacts">
+                    {CHAT_REACTIONS.map((emoji) => {
+                      const count = Object.values(item.reactions ?? {}).filter((value) => value === emoji).length;
+                      const mine = item.reactions?.[me.uid] === emoji;
+                      return (
+                        <button
+                          key={emoji}
+                          type="button"
+                          className={mine ? "chat-react mine" : "chat-react"}
+                          aria-pressed={mine}
+                          disabled={busy}
+                          onClick={() => {
+                            void run(
+                              () => backend.reactToChat(table.id, item.id, emoji),
+                              mine ? "Reaction removed." : "Reaction saved.",
+                            );
+                          }}
+                        >
+                          {emoji}
+                          {count ? ` ${count}` : ""}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </article>
               ))
             )}
@@ -909,9 +1031,16 @@ export function TableRoom() {
                   fileName = saved.name;
                 }
                 const body = draft.trim() || fileName;
-                await backend.sendChat(table.id, body, { fileId, fileName });
+                await backend.sendChat(table.id, body, {
+                  fileId,
+                  fileName,
+                  replyTo: reply?.id ?? "",
+                  replyName: reply?.authorName ?? "",
+                  replyBody: (reply?.body ?? "").slice(0, 80),
+                });
                 setChatDraft("");
                 setChatFile(null);
+                setReply(null);
                 if (fileInputRef.current) fileInputRef.current.value = "";
               }, "Message sent.");
             }}
@@ -919,6 +1048,14 @@ export function TableRoom() {
             <label className="sr-only" htmlFor="table-chat">
               Message
             </label>
+            {reply ? (
+              <span className="muted chat-pending">
+                Replying to {reply.authorName}
+                <button type="button" className="secondary" onClick={() => setReply(null)}>
+                  Clear
+                </button>
+              </span>
+            ) : null}
             {chatFile ? (
               <span className="muted chat-pending">
                 {chatFile.name}

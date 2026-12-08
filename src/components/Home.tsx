@@ -10,6 +10,16 @@ import { useTableApp } from "./AppShell";
 import { Fold } from "./Fold";
 import { TableMark } from "./TableMark";
 
+function LiveDot({ on }: { on: boolean }) {
+  return (
+    <span
+      className={`live-dot${on ? " on" : " off"}`}
+      aria-label={on ? "Someone is here" : "Nobody is here"}
+      title={on ? "Someone is here" : "Nobody is here"}
+    />
+  );
+}
+
 function openedOn(createdAt: number): string {
   return new Date(createdAt).toLocaleDateString(undefined, {
     month: "short",
@@ -45,6 +55,8 @@ export function Home() {
   const [name, setName] = useState("");
   const [seatLimit, setSeatLimit] = useState("4");
   const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>("inviteOnly");
+  const [welcome, setWelcome] = useState("");
+  const [live, setLive] = useState<Record<string, boolean>>({});
   const [joinCodeInput, setJoinCodeInput] = useState("");
   const [joinPreview, setJoinPreview] = useState<JoinCodeDoc | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
@@ -79,6 +91,15 @@ export function Home() {
   }, [backend, ready, user]);
 
   const { active: activeOwned, archived: archivedOwned } = partitionOwnedTables(owned);
+  const ownedKey = owned.map((table) => table.id).join(",");
+
+  useEffect(() => {
+    if (!ready || !user || !ownedKey) {
+      setLive({});
+      return;
+    }
+    return backend.watchLiveTables(ownedKey.split(","), setLive);
+  }, [backend, ready, user, ownedKey]);
 
   if (!ready) return <p className="status">Loading…</p>;
 
@@ -91,8 +112,9 @@ export function Home() {
     setBusy(true);
     setMessage("");
     try {
-      const table = await backend.createTable(name, Number(seatLimit), joinPolicy);
+      const table = await backend.createTable(name, Number(seatLimit), joinPolicy, welcome);
       setName("");
+      setWelcome("");
       router.push(`/table?id=${encodeURIComponent(table.id)}`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Couldn't create the table.");
@@ -154,6 +176,7 @@ export function Home() {
           joinCode: preview.code,
           archivedAt: 0,
           createdAt: 0,
+          welcome: "",
         })
       : 0;
 
@@ -294,6 +317,15 @@ export function Home() {
               </span>
             </label>
           </fieldset>
+          <label>
+            Welcome message
+            <textarea
+              value={welcome}
+              onChange={(event) => setWelcome(event.target.value)}
+              maxLength={500}
+              placeholder="Optional. People see this when they open the table."
+            />
+          </label>
           <div className="row">
             <button type="submit" disabled={busy}>
               Create table
@@ -365,7 +397,10 @@ export function Home() {
             {activeOwned.map((table) => (
               <li key={table.id}>
                 <Link href={`/table?id=${encodeURIComponent(table.id)}`}>
-                  <strong>{table.name}</strong>
+                  <strong>
+                    <LiveDot on={live[table.id] === true} />
+                    {table.name}
+                  </strong>
                   {table.createdAt ? (
                     <span className="muted table-opened">Created {openedOn(table.createdAt)}</span>
                   ) : null}
@@ -387,7 +422,10 @@ export function Home() {
               <li key={table.id}>
                 <div className="stack" style={{ gap: "0.45rem" }}>
                   <Link href={`/table?id=${encodeURIComponent(table.id)}`}>
-                    <strong>{table.name}</strong>
+                    <strong>
+                      <LiveDot on={live[table.id] === true} />
+                      {table.name}
+                    </strong>
                     {table.createdAt ? (
                       <span className="muted table-opened">Created {openedOn(table.createdAt)}</span>
                     ) : null}

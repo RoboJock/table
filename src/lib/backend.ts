@@ -40,7 +40,7 @@ import {
   type Transaction,
 } from "firebase/firestore";
 import { activityPayload, buildActivity, sortActivity } from "./activity";
-import { buildChatMessage, chatPayload, sortChat } from "./chat";
+import { buildChatMessage, chatPayload, sortChat, toggleReaction } from "./chat";
 import {
   buildTableExport,
   downloadTextFile,
@@ -76,6 +76,7 @@ import {
   MAX_SEATS,
   cleanSeatNote,
   cleanTableName,
+  cleanWelcome,
   cleanUid,
   joinCodePayload,
   keepExistingJoinCode,
@@ -139,13 +140,18 @@ export type Backend = {
     tableId: string,
     listener: (snapshot: TableRoomSnapshot | null, error?: Error) => void,
   ): Unsubscribe | (() => void);
-  createTable(name: string, seatLimit: number, joinPolicy: JoinPolicy): Promise<TableDoc>;
+  createTable(name: string, seatLimit: number, joinPolicy: JoinPolicy, welcome?: string): Promise<TableDoc>;
   updateTableSettings(
     tableId: string,
     name: string,
     seatLimit: number,
     joinPolicy: JoinPolicy,
+    welcome: string,
   ): Promise<void>;
+  watchLiveTables(
+    tableIds: string[],
+    listener: (live: Record<string, boolean>) => void,
+  ): Unsubscribe | (() => void);
   rotateJoinCode(tableId: string): Promise<string>;
   archiveTable(tableId: string): Promise<void>;
   restoreTable(tableId: string): Promise<void>;
@@ -164,12 +170,21 @@ export type Backend = {
     seatNote: string,
     email: string,
     noticesMuted: boolean,
+    pingMoves: boolean,
   ): Promise<void>;
   sendChat(
     tableId: string,
     body: string,
-    attachment?: { link?: string; fileId?: string; fileName?: string },
+    attachment?: {
+      link?: string;
+      fileId?: string;
+      fileName?: string;
+      replyTo?: string;
+      replyName?: string;
+      replyBody?: string;
+    },
   ): Promise<ChatMessage>;
+  reactToChat(tableId: string, messageId: string, emoji: string): Promise<void>;
   deleteChat(tableId: string, messageId: string): Promise<void>;
   sendNotice(tableId: string, subject: string, body: string): Promise<SendNoticeResult>;
   uploadFile(
@@ -288,6 +303,23 @@ function services() {
   return { auth, db };
 }
 
+const FILE_CHUNK_BYTES = 600_000;
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(value: string): Uint8Array {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
 function requireUser() {
   const { auth: current } = services();
   const user = current.currentUser;
@@ -332,6 +364,7 @@ function readTable(id: string, data: Record<string, unknown>): TableDoc {
     archived,
     archivedAt: archived ? archivedAt : 0,
     createdAt: data.createdAt,
+    welcome: typeof data.welcome === "string" ? data.welcome : "",
   };
 }
 
@@ -352,6 +385,7 @@ function readMember(uid: string, data: Record<string, unknown>): MemberDoc {
     noticesMuted: data.noticesMuted === true,
     canInvite: data.canInvite === true,
     canNotice: data.canNotice === true,
+    pingMoves: data.pingMoves !== false,
     photo: cleanPhoto(data.photo),
     joinedAt: data.joinedAt,
   };
@@ -462,7 +496,20 @@ function readChat(id: string, data: Record<string, unknown>): ChatMessage {
     link: typeof data.link === "string" ? data.link : "",
     fileId: typeof data.fileId === "string" ? data.fileId : "",
     fileName: typeof data.fileName === "string" ? data.fileName : "",
+    replyTo: typeof data.replyTo === "string" ? data.replyTo : "",
+    replyName: typeof data.replyName === "string" ? data.replyName : "",
+    replyBody: typeof data.replyBody === "string" ? data.replyBody : "",
+    reactions: readReactions(data.reactions),
   };
+}
+
+function readReactions(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object") return {};
+  const next: Record<string, string> = {};
+  for (const [uid, emoji] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof emoji === "string" && emoji) next[uid] = emoji;
+  }
+  return next;
 }
 
 function readJoinCode(code: string, data: Record<string, unknown>): JoinCodeDoc {
@@ -644,6 +691,10 @@ function notConfiguredBackend(): Backend {
       missing();
       return undefined as never;
     },
+    watchLiveTables(_tableIds, listener) {
+      listener({});
+      return () => undefined;
+    },
     async updateTableSettings() {
       missing();
     },
@@ -695,6 +746,9 @@ function notConfiguredBackend(): Backend {
       return undefined as never;
     },
     async deleteChat() {
+      missing();
+    },
+    async reactToChat() {
       missing();
     },
     async sendNotice() {
@@ -1163,7 +1217,37 @@ export function createBackend(): Backend {
         return () => undefined;
       }
     },
-    async createTable(name, seatLimit, joinPolicy) {
+    watchLiveTables(tableIds, listener) {
+      const { db: store } = services();
+      const live: Record<string, boolean> = {};
+      const ids = [...new Set(tableIds.map((id) => id.trim()).filter(Boolean))];
+      if (ids.length === 0) {
+        listener({});
+        return () => undefined;
+      }
+      const unsubs = ids.map((id) =>
+        onSnapshot(
+          collection(store, "tables", id, "presence"),
+          (snap) => {
+            const rows = snap.docs.flatMap((item) => {
+              const data = item.data();
+              if (typeof data.displayName !== "string" || typeof data.lastSeen !== "number") return [];
+              return [{ uid: item.id, displayName: data.displayName, lastSeen: data.lastSeen }];
+            });
+            live[id] = filterPresent(rows).length > 0;
+            listener({ ...live });
+          },
+          () => {
+            live[id] = false;
+            listener({ ...live });
+          },
+        ),
+      );
+      return () => {
+        for (const unsub of unsubs) unsub();
+      };
+    },
+    async createTable(name, seatLimit, joinPolicy, welcome = "") {
       try {
         const user = requireUser();
         const { db: store } = services();
@@ -1176,6 +1260,7 @@ export function createBackend(): Backend {
           joinPolicy,
           joinCode,
           memberCount: 1,
+          welcome,
         });
         const member = buildMember({
           uid: user.uid,
@@ -1224,7 +1309,7 @@ export function createBackend(): Backend {
         throw friendly(error);
       }
     },
-    async updateTableSettings(tableId, name, seatLimit, joinPolicy) {
+    async updateTableSettings(tableId, name, seatLimit, joinPolicy, welcome) {
       try {
         const user = requireUser();
         const { db: store } = services();
@@ -1242,6 +1327,7 @@ export function createBackend(): Backend {
           name: cleanTableName(name),
           seatLimit: nextLimit,
           joinPolicy: cleanJoinPolicy(joinPolicy),
+          welcome: cleanWelcome(welcome),
           archived: false,
           archivedAt: 0,
         };
@@ -1389,11 +1475,17 @@ export function createBackend(): Backend {
           getDocs(collection(store, "tables", id, "presence")),
         ]);
         let fileRefs: ReturnType<typeof doc>[] = [];
+        let partRefs: ReturnType<typeof doc>[] = [];
         try {
           const filesSnap = await getDocs(collection(store, "tables", id, "files"));
           fileRefs = filesSnap.docs.map((item) => item.ref);
+          const partSnaps = await Promise.all(
+            filesSnap.docs.map((item) => getDocs(collection(item.ref, "parts"))),
+          );
+          partRefs = partSnaps.flatMap((snap) => snap.docs.map((item) => item.ref));
         } catch {
           fileRefs = [];
+          partRefs = [];
         }
         const commitDeletes = async (refs: ReturnType<typeof doc>[]) => {
           for (let index = 0; index < refs.length; index += 400) {
@@ -1408,6 +1500,7 @@ export function createBackend(): Backend {
           ...presenceSnap.docs.map((item) => item.ref),
         ]);
         try {
+          await commitDeletes(partRefs);
           await commitDeletes(fileRefs);
         } catch {
           // A private file must not keep the table.
@@ -1680,7 +1773,7 @@ export function createBackend(): Backend {
         throw friendly(error);
       }
     },
-    async updateSeat(tableId, displayName, seatNote, email, noticesMuted) {
+    async updateSeat(tableId, displayName, seatNote, email, noticesMuted, pingMoves) {
       try {
         const user = requireUser();
         const { db: store } = services();
@@ -1692,6 +1785,7 @@ export function createBackend(): Backend {
           seatNote: cleanSeatNote(seatNote),
           email: cleanEmail(email),
           noticesMuted: noticesMuted === true,
+          pingMoves: pingMoves !== false,
           joinedAt: opened.me.joinedAt,
         });
         try {
@@ -1718,6 +1812,9 @@ export function createBackend(): Backend {
           link: attachment?.link,
           fileId: attachment?.fileId,
           fileName: attachment?.fileName,
+          replyTo: attachment?.replyTo,
+          replyName: attachment?.replyName,
+          replyBody: attachment?.replyBody,
         });
         await setDoc(
           doc(store, "tables", opened.table.id, "messages", message.id),
@@ -1739,6 +1836,19 @@ export function createBackend(): Backend {
           throw new Error("Only the author or the owner can remove that message.");
         }
         await deleteDoc(doc(store, "tables", opened.table.id, "messages", message.id));
+      } catch (error) {
+        throw friendly(error);
+      }
+    },
+    async reactToChat(tableId, messageId, emoji) {
+      try {
+        const user = requireUser();
+        const { db: store } = services();
+        const opened = await this.openTable(tableId);
+        const message = opened.messages.find((item) => item.id === messageId.trim());
+        if (!message) throw new Error("That message isn't here.");
+        const reactions = toggleReaction(message.reactions ?? {}, user.uid, emoji);
+        await updateDoc(doc(store, "tables", opened.table.id, "messages", message.id), { reactions });
       } catch (error) {
         throw friendly(error);
       }
@@ -1804,8 +1914,6 @@ export function createBackend(): Backend {
     async uploadFile(tableId, file, visibility, sharedWith) {
       const user = requireUser();
       const { db: store } = services();
-      const base = noticeWorkerUrl();
-      if (!base) throw new Error("File uploads aren't set up yet.");
       const checked = assertAllowedFile({ name: file.name, type: file.type, size: file.size });
       const docFile = buildFileDoc({
         id: newFileId(),
@@ -1816,34 +1924,28 @@ export function createBackend(): Backend {
         visibility: cleanFileVisibility(visibility),
         sharedWith,
       });
-      const fileRef = doc(store, "tables", tableId.trim(), "files", docFile.id);
+      const tableKey = tableId.trim();
+      const fileRef = doc(store, "tables", tableKey, "files", docFile.id);
+      const parts = collection(fileRef, "parts");
       await setDoc(fileRef, filePayload(docFile));
       try {
-        const token = await user.getIdToken();
-        const response = await fetch(`${base}/files/upload`, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": checked.contentType,
-            "X-Table-Id": tableId.trim(),
-            "X-File-Id": docFile.id,
-          },
-          body: file,
-        });
-        const payload = (await response.json().catch(() => ({}))) as { error?: unknown };
-        if (!response.ok) {
-          throw new Error(
-            typeof payload.error === "string" && payload.error
-              ? payload.error
-              : "That file didn't upload.",
-          );
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let index = 0;
+        for (let offset = 0; offset < bytes.length; offset += FILE_CHUNK_BYTES) {
+          await setDoc(doc(parts, String(index)), {
+            index,
+            data: bytesToBase64(bytes.subarray(offset, offset + FILE_CHUNK_BYTES)),
+          });
+          index += 1;
         }
         return docFile;
       } catch (error) {
         try {
+          const written = await getDocs(parts);
+          await Promise.all(written.docs.map((item) => deleteDoc(item.ref)));
           await deleteDoc(fileRef);
         } catch {
-          // Best-effort metadata cleanup if bytes never landed.
+          // Best-effort cleanup if the bytes never finished landing.
         }
         throw friendly(error);
       }
@@ -1880,29 +1982,15 @@ export function createBackend(): Backend {
       try {
         const user = requireUser();
         const { db: store } = services();
-        const base = noticeWorkerUrl();
-        if (!base) throw new Error("File uploads aren't set up yet.");
-        const fileRef = doc(store, "tables", tableId.trim(), "files", fileId.trim());
+        const tableKey = tableId.trim();
+        const fileKey = fileId.trim();
+        const fileRef = doc(store, "tables", tableKey, "files", fileKey);
         const snap = await getDoc(fileRef);
         if (!snap.exists()) throw new Error("That file isn't here.");
         const current = readFile(snap.id, snap.data());
         if (current.ownerId !== user.uid) throw new Error("Only the uploader can delete this file.");
-        const token = await user.getIdToken();
-        const response = await fetch(
-          `${base}/files/object?tableId=${encodeURIComponent(tableId.trim())}&fileId=${encodeURIComponent(fileId.trim())}`,
-          {
-            method: "DELETE",
-            headers: { Authorization: `Bearer ${token}` },
-          },
-        );
-        const payload = (await response.json().catch(() => ({}))) as { error?: unknown };
-        if (!response.ok) {
-          throw new Error(
-            typeof payload.error === "string" && payload.error
-              ? payload.error
-              : "That file didn't delete.",
-          );
-        }
+        const parts = await getDocs(collection(fileRef, "parts"));
+        await Promise.all(parts.docs.map((item) => deleteDoc(item.ref)));
         await deleteDoc(fileRef);
       } catch (error) {
         throw friendly(error);
@@ -1910,23 +1998,23 @@ export function createBackend(): Backend {
     },
     async openFile(tableId, fileId) {
       try {
-        const user = requireUser();
-        const base = noticeWorkerUrl();
-        if (!base) throw new Error("File uploads aren't set up yet.");
-        const token = await user.getIdToken();
-        const response = await fetch(
-          `${base}/files/download?tableId=${encodeURIComponent(tableId.trim())}&fileId=${encodeURIComponent(fileId.trim())}`,
-          { headers: { Authorization: `Bearer ${token}` } },
+        requireUser();
+        const { db: store } = services();
+        const fileRef = doc(store, "tables", tableId.trim(), "files", fileId.trim());
+        const snap = await getDoc(fileRef);
+        if (!snap.exists()) throw new Error("That file isn't here.");
+        const current = readFile(snap.id, snap.data());
+        const parts = await getDocs(collection(fileRef, "parts"));
+        const ordered = parts.docs
+          .map((item) => item.data())
+          .filter((data) => typeof data.data === "string" && typeof data.index === "number")
+          .sort((a, b) => a.index - b.index);
+        if (ordered.length === 0) throw new Error("That file isn't here.");
+        const chunks = ordered.map((data) => base64ToBytes(String(data.data)));
+        const blob = new Blob(
+          chunks.map((chunk) => Uint8Array.from(chunk)),
+          { type: current.contentType },
         );
-        if (!response.ok) {
-          const payload = (await response.json().catch(() => ({}))) as { error?: unknown };
-          throw new Error(
-            typeof payload.error === "string" && payload.error
-              ? payload.error
-              : "That file didn't open.",
-          );
-        }
-        const blob = await response.blob();
         const objectUrl = URL.createObjectURL(blob);
         window.open(objectUrl, "_blank", "noopener,noreferrer");
         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);

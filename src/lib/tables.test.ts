@@ -56,6 +56,7 @@ describe("table helpers", () => {
       archived: false,
       archivedAt: 0,
       createdAt: 10,
+      welcome: "",
     });
     const member = buildMember({
       uid: "u1",
@@ -73,6 +74,7 @@ describe("table helpers", () => {
       noticesMuted: false,
       canInvite: false,
       canNotice: false,
+      pingMoves: true,
       photo: "",
       joinedAt: 11,
     });

@@ -1,6 +1,21 @@
 import type { ChatMessage, MemberRole } from "./types";
 
 export const MAX_CHAT_LENGTH = 500;
+export const CHAT_REACTIONS = ["👍", "😄", "❓", "👀"] as const;
+
+export function toggleReaction(
+  current: Record<string, string>,
+  uid: string,
+  emoji: string,
+): Record<string, string> {
+  if (!CHAT_REACTIONS.includes(emoji as (typeof CHAT_REACTIONS)[number])) {
+    throw new Error("Pick one of the reactions.");
+  }
+  const next = { ...current };
+  if (next[uid] === emoji) delete next[uid];
+  else next[uid] = emoji;
+  return next;
+}
 
 export function cleanChatBody(body: string): string {
   const trimmed = body.trim();
@@ -57,6 +72,10 @@ export function buildChatMessage(input: {
   link?: string;
   fileId?: string;
   fileName?: string;
+  replyTo?: string;
+  replyName?: string;
+  replyBody?: string;
+  reactions?: Record<string, string>;
 }): ChatMessage {
   const authorName = input.authorName.trim() || "Member";
   if (authorName.length > 40) {
@@ -73,6 +92,10 @@ export function buildChatMessage(input: {
     link: cleanChatLink(input.link ?? ""),
     fileId: (input.fileId ?? "").trim(),
     fileName,
+    replyTo: (input.replyTo ?? "").trim().slice(0, 40),
+    replyName: (input.replyName ?? "").trim().slice(0, 40),
+    replyBody: (input.replyBody ?? "").trim().slice(0, 80),
+    reactions: input.reactions ?? {},
   };
 }
 
@@ -85,6 +108,10 @@ export function chatPayload(message: ChatMessage): Omit<ChatMessage, "id"> {
     link: message.link,
     fileId: message.fileId,
     fileName: message.fileName,
+    replyTo: message.replyTo || "",
+    replyName: message.replyName || "",
+    replyBody: message.replyBody || "",
+    reactions: message.reactions ?? {},
   };
   return payload;
 }

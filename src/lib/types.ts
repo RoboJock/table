@@ -26,6 +26,8 @@ export type TableDoc = {
   /** When archived; 0 while the table is active. */
   archivedAt: number;
   createdAt: number;
+  /** Shown when someone opens the table. Empty until the owner writes one. */
+  welcome: string;
 };
 
 export type MemberDoc = {
@@ -41,6 +43,8 @@ export type MemberDoc = {
   canInvite: boolean;
   /** Owner can turn this on so this person may email the table. */
   canNotice: boolean;
+  /** When true, this seat hears when someone comes or goes. */
+  pingMoves: boolean;
   /** Cropped jpeg data URL copied from the account, or empty. */
   photo: string;
   joinedAt: number;
@@ -127,6 +131,12 @@ export type ChatMessage = {
   /** File kept for the table, or empty. */
   fileId: string;
   fileName: string;
+  /** Message this one answers, or empty. */
+  replyTo: string;
+  replyName: string;
+  replyBody: string;
+  /** uid -> emoji */
+  reactions: Record<string, string>;
 };
 
 /** Public peek fields stored under joinCodes/{code}. */
