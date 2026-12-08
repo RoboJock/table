@@ -66,16 +66,14 @@ export function SeatMap({
             <li key={member.uid} className="seat-spot" style={position}>
               <button
                 type="button"
-                className={`seat-chip${selected ? " selected" : ""}${here ? " here" : ""}`}
+                className={`seat-chip${selected ? " selected" : ""}${here ? " here" : " away"}`}
                 aria-pressed={selected}
+                aria-label={`${member.displayName}, ${here ? "here" : "away"}`}
                 onClick={() => onSelect(selected ? null : member.uid)}
               >
                 {member.photo ? <img className="avatar seat" src={member.photo} alt="" /> : null}
                 <span className="seat-name">{member.displayName}</span>
-                <span className="seat-meta">
-                  {member.role === "owner" ? "Owner" : "Member"}
-                  {here ? " · here" : ""}
-                </span>
+                <span className="seat-meta">{member.role === "owner" ? "Owner" : "Member"}</span>
               </button>
             </li>
           );

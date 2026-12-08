@@ -56,7 +56,6 @@ export function TableRoom() {
   const [live, setLive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState<SidePanel | null>(null);
-  const [chatOpen, setChatOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [friendList, setFriendList] = useState<FriendDoc[]>([]);
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
@@ -189,8 +188,6 @@ export function TableRoom() {
   const places = seatPlaces(seated, table.seatLimit, hereIds);
   const selected = seated.find((member) => member.uid === selectedUid) ?? null;
   const recipientReady = members.filter((member) => member.email.trim() && !member.noticesMuted).length;
-  const hereSummary =
-    presence.length === 0 ? "Nobody yet" : presence.map((person) => person.displayName).join(", ");
   const activitySummary = activity[0]?.summary || "Nothing yet";
   const fileSummary = files.length === 0 ? "No files yet" : `${files.length} file${files.length === 1 ? "" : "s"}`;
 
@@ -222,6 +219,14 @@ export function TableRoom() {
 
       <div className="room-stage" data-side={panel ? "open" : "closed"}>
         <div className="room-focus">
+          <p className="presence-key">
+            <span>
+              <i className="swatch here" /> Here
+            </span>
+            <span>
+              <i className="swatch away" /> Away
+            </span>
+          </p>
           <SeatMap places={places} selectedUid={selected?.uid ?? null} onSelect={setSelectedUid} />
           {me.role === "owner" && !table.archived ? (
             <label className="seat-count">
@@ -273,7 +278,6 @@ export function TableRoom() {
               <header>
                 <strong>{selected.displayName}</strong>
                 <span className={`pill ${selected.role}`}>{selected.role === "owner" ? "Owner" : "Member"}</span>
-                {hereIds.has(selected.uid) ? <span className="muted">Here now</span> : null}
               </header>
               <p>{selected.seatNote || "No seat note yet."}</p>
               {me.role === "owner" && selected.role !== "owner" ? (
@@ -868,6 +872,60 @@ export function TableRoom() {
             ) : null}
           </aside>
         ) : null}
+        <section className="room-chat" aria-label="Table chat">
+          <div className="chat-pop" role="log">
+            {messages.length === 0 ? (
+              <p className="muted">No messages yet.</p>
+            ) : (
+              messages.slice(-80).map((item) => (
+                <article className="chat-line" key={item.id}>
+                  <header>
+                    <strong>{item.authorName}</strong>
+                    <span className="muted">{formatActivityTime(item.createdAt)}</span>
+                  </header>
+                  <p>{item.body}</p>
+                  {canDeleteChat(me.uid, me.role, item) ? (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() => {
+                        void run(() => backend.deleteChat(table.id, item.id), "Message removed.");
+                      }}
+                    >
+                      Remove
+                    </button>
+                  ) : null}
+                </article>
+              ))
+            )}
+          </div>
+          <form
+            className="chat-compose"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const draft = chatDraft;
+              void run(async () => {
+                await backend.sendChat(table.id, draft);
+                setChatDraft("");
+              }, "Message sent.");
+            }}
+          >
+            <label className="sr-only" htmlFor="table-chat">
+              Message
+            </label>
+            <input
+              id="table-chat"
+              value={chatDraft}
+              onChange={(event) => setChatDraft(event.target.value)}
+              maxLength={500}
+              placeholder="Say something"
+            />
+            <button type="submit" disabled={busy || chatDraft.trim().length === 0}>
+              Send
+            </button>
+          </form>
+        </section>
       </div>
 
       <footer className="room-bar">
@@ -895,35 +953,6 @@ export function TableRoom() {
                     </button>
                   </div>
                 ))
-            )}
-          </div>
-        ) : null}
-        {chatOpen ? (
-          <div className="chat-pop" role="log" aria-label="Table chat">
-            {messages.length === 0 ? (
-              <p className="muted">No messages yet.</p>
-            ) : (
-              messages.slice(-80).map((item) => (
-                <article className="chat-line" key={item.id}>
-                  <header>
-                    <strong>{item.authorName}</strong>
-                    <span className="muted">{formatActivityTime(item.createdAt)}</span>
-                  </header>
-                  <p>{item.body}</p>
-                  {canDeleteChat(me.uid, me.role, item) ? (
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={busy}
-                      onClick={() => {
-                        void run(() => backend.deleteChat(table.id, item.id), "Message removed.");
-                      }}
-                    >
-                      Remove
-                    </button>
-                  ) : null}
-                </article>
-              ))
             )}
           </div>
         ) : null}
@@ -965,38 +994,7 @@ export function TableRoom() {
               </button>
             ) : null}
           </div>
-          <p className="muted here-line">Here · {hereSummary}</p>
         </div>
-        <form
-          className="chat-compose"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const draft = chatDraft;
-            void run(async () => {
-              await backend.sendChat(table.id, draft);
-              setChatDraft("");
-              setChatOpen(true);
-            }, "Message sent.");
-          }}
-        >
-          <label className="sr-only" htmlFor="table-chat">
-            Message
-          </label>
-          <input
-            id="table-chat"
-            value={chatDraft}
-            onChange={(event) => setChatDraft(event.target.value)}
-            onFocus={() => setChatOpen(true)}
-            maxLength={500}
-            placeholder="Say something to the table"
-          />
-          <button type="button" className="secondary" aria-expanded={chatOpen} onClick={() => setChatOpen((open) => !open)}>
-            {chatOpen ? "Hide chat" : `Chat${messages.length ? ` (${messages.length})` : ""}`}
-          </button>
-          <button type="submit" disabled={busy || chatDraft.trim().length === 0}>
-            Send
-          </button>
-        </form>
         <div className="room-tools" role="toolbar" aria-label="Table tools">
           {(
             [
