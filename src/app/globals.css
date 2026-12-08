@@ -859,7 +859,14 @@ input[type="file"] {
 }
 
 .owned-block .table-list a {
+  align-items: baseline;
   padding: 0.45rem 0.7rem;
+}
+
+.table-opened {
+  margin-right: auto;
+  margin-left: 0.65rem;
+  font-size: 0.85rem;
 }
 
 .owned-block h2 {

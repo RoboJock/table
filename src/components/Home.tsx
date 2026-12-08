@@ -10,6 +10,14 @@ import { useTableApp } from "./AppShell";
 import { Fold } from "./Fold";
 import { TableMark } from "./TableMark";
 
+function openedOn(createdAt: number): string {
+  return new Date(createdAt).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 function HomeIntro({ signedIn }: { signedIn: boolean }) {
   return (
     <section className="landing">
@@ -358,6 +366,9 @@ export function Home() {
               <li key={table.id}>
                 <Link href={`/table?id=${encodeURIComponent(table.id)}`}>
                   <strong>{table.name}</strong>
+                  {table.createdAt ? (
+                    <span className="muted table-opened">Created {openedOn(table.createdAt)}</span>
+                  ) : null}
                   <span className="mono">
                     {table.memberCount}/{table.seatLimit}
                   </span>
@@ -377,6 +388,9 @@ export function Home() {
                 <div className="stack" style={{ gap: "0.45rem" }}>
                   <Link href={`/table?id=${encodeURIComponent(table.id)}`}>
                     <strong>{table.name}</strong>
+                    {table.createdAt ? (
+                      <span className="muted table-opened">Created {openedOn(table.createdAt)}</span>
+                    ) : null}
                     <span className="mono">
                       {table.memberCount}/{table.seatLimit} · inactive
                     </span>
