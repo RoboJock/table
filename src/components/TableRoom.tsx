@@ -39,6 +39,8 @@ export function TableRoom() {
   const [chatLink, setChatLink] = useState("");
   const [showLink, setShowLink] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const chatBoxRef = useRef<HTMLElement>(null);
+  const [showJoinCode, setShowJoinCode] = useState(true);
   const [presence, setPresence] = useState<PresenceDoc[]>([]);
   const [me, setMe] = useState<MemberDoc | null>(null);
   const [rename, setRename] = useState("");
@@ -58,6 +60,23 @@ export function TableRoom() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [friendList, setFriendList] = useState<FriendDoc[]>([]);
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (window.localStorage.getItem("round-join-code") === "hidden") setShowJoinCode(false);
+    const box = chatBoxRef.current;
+    if (!box) return;
+    const saved = window.localStorage.getItem("round-chat-size");
+    if (saved) {
+      const [width, height] = saved.split(",");
+      if (width) box.style.width = width;
+      if (height) box.style.height = height;
+    }
+    const observer = new ResizeObserver(() => {
+      window.localStorage.setItem("round-chat-size", `${box.style.width || box.offsetWidth + "px"},${box.style.height || box.offsetHeight + "px"}`);
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [table?.id]);
 
   useEffect(() => {
     if (!ready || !user || !tableId) return;
@@ -695,7 +714,7 @@ export function TableRoom() {
             ) : null}
           </aside>
         ) : null}
-        <section className="room-chat" aria-label="Table chat">
+        <section className="room-chat" aria-label="Table chat" ref={chatBoxRef}>
           <div className="chat-pop" role="log">
             {messages.length === 0 ? (
               <p className="muted">No messages yet.</p>
@@ -705,6 +724,18 @@ export function TableRoom() {
                   <header>
                     <strong>{item.authorName}</strong>
                     <span className="muted">{formatActivityTime(item.createdAt)}</span>
+                    {canDeleteChat(me.uid, me.role, item) ? (
+                      <button
+                        type="button"
+                        className="secondary chat-remove"
+                        disabled={busy}
+                        onClick={() => {
+                          void run(() => backend.deleteChat(table.id, item.id), "Message removed.");
+                        }}
+                      >
+                        Remove
+                      </button>
+                    ) : null}
                   </header>
                   <p>
                     {linkify(item.body).map((part, index) =>
@@ -737,18 +768,6 @@ export function TableRoom() {
                       }}
                     >
                       {item.fileName || "Open file"}
-                    </button>
-                  ) : null}
-                  {canDeleteChat(me.uid, me.role, item) ? (
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={busy}
-                      onClick={() => {
-                        void run(() => backend.deleteChat(table.id, item.id), "Message removed.");
-                      }}
-                    >
-                      Remove
                     </button>
                   ) : null}
                 </article>
@@ -860,9 +879,24 @@ export function TableRoom() {
         ) : null}
         <div className="room-bar-row">
           <div className="code">
-            <span className="muted">Code</span>
-            <span className="mono">{table.joinCode || "—"}</span>
-            {table.joinCode ? (
+            <span className="muted">Join code</span>
+            <span className="mono">{showJoinCode ? table.joinCode || "—" : "••••••"}</span>
+            <button
+              type="button"
+              className="secondary code-eye"
+              aria-pressed={showJoinCode}
+              aria-label={showJoinCode ? "Hide join code" : "Show join code"}
+              onClick={() => {
+                setShowJoinCode((shown) => {
+                  const next = !shown;
+                  window.localStorage.setItem("round-join-code", next ? "shown" : "hidden");
+                  return next;
+                });
+              }}
+            >
+              {showJoinCode ? <EyeOffIcon /> : <EyeIcon />}
+            </button>
+            {showJoinCode && table.joinCode ? (
               <button
                 type="button"
                 className="secondary"
@@ -918,5 +952,36 @@ export function TableRoom() {
         </div>
       </footer>
     </div>
+  );
+}
+
+function EyeIcon() {
+  return (
+    <svg className="code-eye-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"
+      />
+      <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="2" />
+    </svg>
+  );
+}
+
+function EyeOffIcon() {
+  return (
+    <svg className="code-eye-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M3 3l18 18M9.9 5.1A10.4 10.4 0 0 1 12 4.5c6 0 9.5 7.5 9.5 7.5a16.7 16.7 0 0 1-3.2 3.8M6.1 6.1C3.9 7.7 2.5 12 2.5 12S6 18.5 12 18.5c1.1 0 2.1-.2 3-.5"
+      />
+    </svg>
   );
 }
