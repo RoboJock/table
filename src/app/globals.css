@@ -837,6 +837,11 @@ input[type="file"] {
   flex: none;
 }
 
+.owned-block #create-table,
+.owned-block #join-code {
+  margin-bottom: 1rem;
+}
+
 .owned-block .home-actions button.create {
   background: var(--spruce);
   color: var(--paper);
