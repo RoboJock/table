@@ -1017,8 +1017,8 @@ input[type="file"] {
 .room {
   display: flex;
   flex-direction: column;
-  gap: 1.35rem;
-  height: calc(100dvh - 7rem);
+  gap: 0.7rem;
+  height: calc(100dvh - 4.6rem);
   min-height: 0;
   overflow: hidden;
 }
@@ -1044,13 +1044,13 @@ input[type="file"] {
 
 .room-stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "focus chat";
+  grid-template-columns: minmax(14rem, 16.5rem) minmax(0, 1fr) auto;
+  grid-template-areas: "side focus chat";
   gap: 0.7rem;
   min-height: 0;
   align-items: stretch;
   flex: 1;
-  overflow: auto;
+  overflow: hidden;
 }
 
 .room-stage[data-side="open"] {
@@ -1068,8 +1068,12 @@ input[type="file"] {
   display: grid;
   justify-items: center;
   align-content: start;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   gap: 0.35rem;
   min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
 }
 
 .presence-key {
@@ -1139,16 +1143,52 @@ input[type="file"] {
   align-items: stretch;
 }
 
-.room-chat .chat-compose input {
+.chat-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.chat-field input {
   width: 100%;
   min-width: 0;
   flex: none;
+  padding-right: 4.5rem;
 }
 
-.chat-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.4rem;
+.chat-field .chat-icon {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1.85rem;
+  height: 1.85rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+}
+
+.chat-field .chat-icon:not(.send) {
+  right: 2.2rem;
+}
+
+.chat-field .chat-icon.send {
+  right: 0.28rem;
+  background: var(--spruce);
+  color: #f7f4ef;
+}
+
+.chat-field .chat-icon:disabled {
+  opacity: 0.4;
+}
+
+.chat-glyph {
+  width: 16px;
+  height: 16px;
+  display: block;
 }
 
 .chat-pending {
@@ -1209,24 +1249,20 @@ input[type="file"] {
   margin: 0;
 }
 
-.seat-map {
-  position: relative;
-  width: min(100%, 24rem, calc(100dvh - 20rem));
-  aspect-ratio: 1;
-}
-
+.seat-map,
 .seat-map[data-count="6"],
 .seat-map[data-count="7"],
-.seat-map[data-count="8"] {
-  width: min(100%, 34rem, calc(100dvh - 18rem));
-}
-
+.seat-map[data-count="8"],
 .seat-map[data-count="9"],
 .seat-map[data-count="10"],
 .seat-map[data-count="11"],
 .seat-map[data-count="12"],
 .seat-map[data-count="13"] {
-  width: min(100%, 46rem, calc(100dvh - 16rem));
+  position: relative;
+  width: min(100%, 22rem, calc(100dvh - 12rem));
+  max-height: 100%;
+  aspect-ratio: 1;
+  justify-self: center;
 }
 
 .seat-map[data-count="9"] .seat-table,
@@ -1439,8 +1475,38 @@ button.seat-chip.selected {
   display: grid;
   gap: 0.55rem;
   align-content: start;
+  align-self: stretch;
+  min-height: 0;
   max-height: 100%;
   overflow: auto;
+}
+
+.room-side .code {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.45rem;
+}
+
+.room-side .code .muted,
+.room-side .code .mono {
+  line-height: 1.2;
+}
+
+.room-side .room-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.room-side button {
+  padding: 0.26rem 0.55rem;
+  font-size: 0.8rem;
+}
+
+.room-side .side-toggle,
+.room-side .code-eye {
+  padding: 0;
 }
 
 .room-side-head {
@@ -1549,6 +1615,10 @@ button.seat-chip.selected {
 }
 
 @media (max-width: 720px) {
+  .room {
+    height: auto;
+    overflow: visible;
+  }
   .app {
     width: min(100% - 1.25rem, 960px);
   }
@@ -1582,24 +1652,27 @@ button.seat-chip.selected {
       "side"
       "focus"
       "chat";
+    overflow: visible;
   }
 
   .room-chat {
     width: 100%;
-    height: 16rem;
+    height: 14rem;
     max-height: none;
     resize: vertical;
     justify-self: stretch;
+  }
+
+  .room-focus {
+    height: auto;
+    overflow: visible;
   }
 
   .room-head {
     align-items: flex-start;
   }
 
-  .seat-map {
-    width: min(100%, 24rem);
-  }
-
+  .seat-map,
   .seat-map[data-count="6"],
   .seat-map[data-count="7"],
   .seat-map[data-count="8"],
@@ -1608,6 +1681,7 @@ button.seat-chip.selected {
   .seat-map[data-count="11"],
   .seat-map[data-count="12"],
   .seat-map[data-count="13"] {
-    width: min(100%, calc(100dvh - 18rem));
+    width: min(100%, 20rem);
+    max-height: none;
   }
 }
