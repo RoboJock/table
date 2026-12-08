@@ -1073,6 +1073,7 @@ input[type="file"] {
   min-height: 0;
   max-height: 100%;
   overflow: visible;
+  padding-top: clamp(1.75rem, 10vh, 5.5rem);
 }
 
 .presence-key {
@@ -1667,6 +1668,7 @@ button.seat-chip.selected {
   .room-focus {
     height: auto;
     overflow: visible;
+    padding-top: 0;
   }
 
   .room-head {
