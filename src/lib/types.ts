@@ -122,6 +122,11 @@ export type ChatMessage = {
   authorId: string;
   authorName: string;
   createdAt: number;
+  /** https link, or empty. */
+  link: string;
+  /** File kept for the table, or empty. */
+  fileId: string;
+  fileName: string;
 };
 
 /** Public peek fields stored under joinCodes/{code}. */

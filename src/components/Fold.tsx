@@ -4,13 +4,13 @@ import { useState } from "react";
 
 export function Fold({
   title,
-  summary,
+  summary = "",
   tab,
   defaultOpen = false,
   children,
 }: {
   title: string;
-  summary: string;
+  summary?: string;
   tab?: string;
   defaultOpen?: boolean;
   children: React.ReactNode;
@@ -25,7 +25,7 @@ export function Fold({
     >
       <summary>
         <strong>{title}</strong>
-        <span>{summary}</span>
+        {summary ? <span>{summary}</span> : null}
       </summary>
       <div className="fold-body">{children}</div>
     </details>

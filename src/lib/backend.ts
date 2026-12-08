@@ -165,7 +165,11 @@ export type Backend = {
     email: string,
     noticesMuted: boolean,
   ): Promise<void>;
-  sendChat(tableId: string, body: string): Promise<ChatMessage>;
+  sendChat(
+    tableId: string,
+    body: string,
+    attachment?: { link?: string; fileId?: string; fileName?: string },
+  ): Promise<ChatMessage>;
   deleteChat(tableId: string, messageId: string): Promise<void>;
   sendNotice(tableId: string, subject: string, body: string): Promise<SendNoticeResult>;
   uploadFile(
@@ -455,6 +459,9 @@ function readChat(id: string, data: Record<string, unknown>): ChatMessage {
     authorId: data.authorId,
     authorName: data.authorName,
     createdAt: data.createdAt,
+    link: typeof data.link === "string" ? data.link : "",
+    fileId: typeof data.fileId === "string" ? data.fileId : "",
+    fileName: typeof data.fileName === "string" ? data.fileName : "",
   };
 }
 
@@ -1699,7 +1706,7 @@ export function createBackend(): Backend {
         throw friendly(error);
       }
     },
-    async sendChat(tableId, body) {
+    async sendChat(tableId, body, attachment) {
       try {
         const user = requireUser();
         const { db: store } = services();
@@ -1708,6 +1715,9 @@ export function createBackend(): Backend {
           body,
           authorId: user.uid,
           authorName: opened.me.displayName,
+          link: attachment?.link,
+          fileId: attachment?.fileId,
+          fileName: attachment?.fileName,
         });
         await setDoc(
           doc(store, "tables", opened.table.id, "messages", message.id),

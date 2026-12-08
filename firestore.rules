@@ -680,13 +680,26 @@ service cloud.firestore {
         allow read: if isMember(tableId);
 
         allow create: if isMember(tableId)
-          && request.resource.data.keys().hasOnly(['body', 'authorId', 'authorName', 'createdAt'])
+          && request.resource.data.keys().hasOnly([
+            'body', 'authorId', 'authorName', 'createdAt', 'link', 'fileId', 'fileName'
+          ])
           && request.resource.data.authorId == request.auth.uid
           && request.resource.data.body is string
           && request.resource.data.body.size() >= 1
           && request.resource.data.body.size() <= 500
           && displayNameOk(request.resource.data.authorName)
-          && numberOk(request.resource.data.createdAt);
+          && numberOk(request.resource.data.createdAt)
+          && request.resource.data.link is string
+          && request.resource.data.link.size() <= 500
+          && (
+            request.resource.data.link.size() == 0
+            || request.resource.data.link.matches('https://.+')
+            || request.resource.data.link.matches('http://.+')
+          )
+          && request.resource.data.fileId is string
+          && request.resource.data.fileId.size() <= 40
+          && request.resource.data.fileName is string
+          && request.resource.data.fileName.size() <= 80;
 
         allow update: if false;
 

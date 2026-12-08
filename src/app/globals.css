@@ -465,11 +465,16 @@ label.choice .muted {
 .activity-list li {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: 0.75rem;
-  flex-wrap: wrap;
   padding-top: 0.65rem;
   border-top: 1px solid var(--line);
   font-size: 0.95rem;
+}
+
+.activity-list time {
+  flex: none;
+  font-size: 0.8rem;
 }
 
 .file-list {
@@ -1104,6 +1109,19 @@ input[type="file"] {
 
 .room-chat .chat-compose input {
   min-width: 0;
+}
+
+.chat-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-basis: 100%;
+  font-size: 0.85rem;
+}
+
+.chat-line a {
+  color: var(--spruce-deep);
+  word-break: break-word;
 }
 
 .seat-count {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildChatMessage, canDeleteChat, cleanChatBody, sortChat } from "./chat";
+import { buildChatMessage, canDeleteChat, cleanChatBody, cleanChatLink, sortChat } from "./chat";
 
 describe("chat helpers", () => {
   it("trims messages and sorts oldest first", () => {
@@ -31,5 +31,20 @@ describe("chat helpers", () => {
     assert.equal(canDeleteChat("member", "member", message), true);
     assert.equal(canDeleteChat("owner", "owner", message), true);
     assert.equal(canDeleteChat("other", "member", message), false);
+  });
+
+  it("keeps a real link and drops a blank one", () => {
+    assert.equal(cleanChatLink(""), "");
+    assert.equal(cleanChatLink("https://example.com/a"), "https://example.com/a");
+    assert.throws(() => cleanChatLink("nota link"));
+    const message = buildChatMessage({
+      body: "notes",
+      authorId: "a",
+      authorName: "Ada",
+      link: "https://example.com",
+      fileName: "map.pdf",
+    });
+    assert.equal(message.link, "https://example.com/");
+    assert.equal(message.fileName, "map.pdf");
   });
 });

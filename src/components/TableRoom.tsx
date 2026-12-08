@@ -2,17 +2,15 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatActivityTime } from "../lib/activity";
-import { canDeleteChat } from "../lib/chat";
-import { fileVisibilityLabel, formatFileSize } from "../lib/files";
+import { canDeleteChat, linkify } from "../lib/chat";
+import { MAX_FILE_BYTES } from "../lib/files";
 import { mayInvite } from "../lib/friends";
 import { canSendNotice, joinPolicyLabel, MAX_SEATS, seatsRemaining, sortMembers } from "../lib/tables";
 import type {
   ActivityDoc,
   ChatMessage,
-  FileDoc,
-  FileVisibility,
   FriendDoc,
   JoinPolicy,
   MemberDoc,
@@ -34,10 +32,13 @@ export function TableRoom() {
   const [table, setTable] = useState<TableDoc | null>(null);
   const [members, setMembers] = useState<MemberDoc[]>([]);
   const [notices, setNotices] = useState<NoticeDoc[]>([]);
-  const [files, setFiles] = useState<FileDoc[]>([]);
   const [activity, setActivity] = useState<ActivityDoc[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatDraft, setChatDraft] = useState("");
+  const [chatFile, setChatFile] = useState<File | null>(null);
+  const [chatLink, setChatLink] = useState("");
+  const [showLink, setShowLink] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [presence, setPresence] = useState<PresenceDoc[]>([]);
   const [me, setMe] = useState<MemberDoc | null>(null);
   const [rename, setRename] = useState("");
@@ -49,9 +50,6 @@ export function TableRoom() {
   const [noticesMuted, setNoticesMuted] = useState(false);
   const [noticeSubject, setNoticeSubject] = useState("");
   const [noticeBody, setNoticeBody] = useState("");
-  const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [uploadVisibility, setUploadVisibility] = useState<FileVisibility>("private");
-  const [uploadSharedWith, setUploadSharedWith] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [live, setLive] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -71,7 +69,6 @@ export function TableRoom() {
         setTable(null);
         setMembers([]);
         setNotices([]);
-        setFiles([]);
         setActivity([]);
         setMessages([]);
         setPresence([]);
@@ -83,7 +80,6 @@ export function TableRoom() {
       setTable(snapshot.table);
       setMembers(snapshot.members);
       setNotices(snapshot.notices);
-      setFiles(snapshot.files);
       setActivity(snapshot.activity);
       setMessages(snapshot.messages);
       setPresence(snapshot.presence);
@@ -190,8 +186,6 @@ export function TableRoom() {
   const places = seatPlaces(seated, table.seatLimit, hereIds);
   const selected = seated.find((member) => member.uid === selectedUid) ?? null;
   const recipientReady = members.filter((member) => member.email.trim() && !member.noticesMuted).length;
-  const activitySummary = activity[0]?.summary || "Nothing yet";
-  const fileSummary = files.length === 0 ? "No files yet" : `${files.length} file${files.length === 1 ? "" : "s"}`;
 
   return (
     <div className="room">
@@ -644,8 +638,7 @@ export function TableRoom() {
                   </Fold>
                 ) : null}
 
-                <Fold title="What’s happening" summary={activitySummary}>
-                  <p className="muted">Joins, leaves, and owner changes show up here.</p>
+                <Fold title="Activity log">
                   {activity.length === 0 ? (
                     <p className="muted">Nothing yet.</p>
                   ) : (
@@ -653,214 +646,13 @@ export function TableRoom() {
                       {activity.slice(0, 30).map((item) => (
                         <li key={item.id}>
                           <span>{item.summary}</span>
-                          <span className="muted">{formatActivityTime(item.createdAt)}</span>
+                          <time className="muted" dateTime={new Date(item.createdAt).toISOString()}>
+                            {formatActivityTime(item.createdAt)}
+                          </time>
                         </li>
                       ))}
                     </ul>
                   )}
-                </Fold>
-
-                <Fold title="Files" summary={fileSummary}>
-                  <p className="muted">Images or PDFs, up to 5 MB.</p>
-                  <form
-                    className="stack"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      if (!uploadFile) {
-                        setMessage("Choose a file first.");
-                        return;
-                      }
-                      void run(async () => {
-                        await backend.uploadFile(table.id, uploadFile, uploadVisibility, uploadSharedWith);
-                        setUploadFile(null);
-                        setUploadVisibility("private");
-                        setUploadSharedWith([]);
-                      }, "File uploaded.");
-                    }}
-                  >
-                    <label>
-                      Choose file
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
-                        onChange={(event) => setUploadFile(event.target.files?.[0] ?? null)}
-                      />
-                    </label>
-                    <fieldset className="join-policy">
-                      <legend>Who can open it</legend>
-                      <label className="choice">
-                        <input
-                          type="radio"
-                          name="fileVisibility"
-                          checked={uploadVisibility === "private"}
-                          onChange={() => {
-                            setUploadVisibility("private");
-                            setUploadSharedWith([]);
-                          }}
-                        />
-                        <span>
-                          <strong>Only you</strong>
-                        </span>
-                      </label>
-                      <label className="choice">
-                        <input
-                          type="radio"
-                          name="fileVisibility"
-                          checked={uploadVisibility === "table"}
-                          onChange={() => {
-                            setUploadVisibility("table");
-                            setUploadSharedWith([]);
-                          }}
-                        />
-                        <span>
-                          <strong>Everyone at this table</strong>
-                        </span>
-                      </label>
-                      <label className="choice">
-                        <input
-                          type="radio"
-                          name="fileVisibility"
-                          checked={uploadVisibility === "shared"}
-                          onChange={() => setUploadVisibility("shared")}
-                        />
-                        <span>
-                          <strong>Shared with selected people</strong>
-                        </span>
-                      </label>
-                    </fieldset>
-                    {uploadVisibility === "shared" ? (
-                      <div className="stack">
-                        <p className="muted">Who else can open it</p>
-                        {members
-                          .filter((member) => member.uid !== me.uid)
-                          .map((member) => (
-                            <label className="choice" key={member.uid}>
-                              <input
-                                type="checkbox"
-                                checked={uploadSharedWith.includes(member.uid)}
-                                onChange={(event) => {
-                                  setUploadSharedWith((current) =>
-                                    event.target.checked
-                                      ? [...current, member.uid]
-                                      : current.filter((uid) => uid !== member.uid),
-                                  );
-                                }}
-                              />
-                              <span>{member.displayName}</span>
-                            </label>
-                          ))}
-                      </div>
-                    ) : null}
-                    <button type="submit" disabled={busy || !uploadFile}>
-                      Upload file
-                    </button>
-                  </form>
-                  {files.length === 0 ? (
-                    <p className="muted">No files you can open yet.</p>
-                  ) : (
-                    <div className="stack file-list">
-                      {files.map((file) => {
-                        const owner = members.find((member) => member.uid === file.ownerId);
-                        const mine = file.ownerId === me.uid;
-                        return (
-                          <article className="file-card" key={file.id}>
-                            <header>
-                              <strong>{file.name}</strong>
-                              <span className="muted">{formatFileSize(file.size)}</span>
-                            </header>
-                            <p className="muted">
-                              {fileVisibilityLabel(file.visibility)}
-                              {owner ? ` · from ${owner.displayName}` : ""}
-                            </p>
-                            <div className="row">
-                              <button
-                                type="button"
-                                className="secondary"
-                                disabled={busy}
-                                onClick={() => {
-                                  void run(() => backend.openFile(table.id, file.id), "Opening file…");
-                                }}
-                              >
-                                Open
-                              </button>
-                              {mine ? (
-                                <button
-                                  type="button"
-                                  className="danger"
-                                  disabled={busy}
-                                  onClick={() => {
-                                    void run(() => backend.deleteFile(table.id, file.id), "File deleted.");
-                                  }}
-                                >
-                                  Delete
-                                </button>
-                              ) : null}
-                            </div>
-                            {mine ? (
-                              <form
-                                className="stack"
-                                onSubmit={(event) => {
-                                  event.preventDefault();
-                                  const form = new FormData(event.currentTarget);
-                                  const nextVisibility = String(form.get("visibility") || "private") as FileVisibility;
-                                  const nextShared = members
-                                    .filter((member) => member.uid !== me.uid && form.get(`share-${member.uid}`) === "on")
-                                    .map((member) => member.uid);
-                                  void run(
-                                    () => backend.updateFileSharing(table.id, file.id, nextVisibility, nextShared),
-                                    "Sharing updated.",
-                                  );
-                                }}
-                              >
-                                <label>
-                                  Change who can open it
-                                  <select name="visibility" defaultValue={file.visibility}>
-                                    <option value="private">Only you</option>
-                                    <option value="table">Everyone at this table</option>
-                                    <option value="shared">Shared with selected people</option>
-                                  </select>
-                                </label>
-                                <div className="stack">
-                                  {members
-                                    .filter((member) => member.uid !== me.uid)
-                                    .map((member) => (
-                                      <label className="choice" key={member.uid}>
-                                        <input
-                                          type="checkbox"
-                                          name={`share-${member.uid}`}
-                                          defaultChecked={file.sharedWith.includes(member.uid)}
-                                        />
-                                        <span>{member.displayName}</span>
-                                      </label>
-                                    ))}
-                                </div>
-                                <button type="submit" className="secondary" disabled={busy}>
-                                  Save sharing
-                                </button>
-                              </form>
-                            ) : null}
-                          </article>
-                        );
-                      })}
-                    </div>
-                  )}
-                </Fold>
-
-                <Fold title="Export" summary="Download a JSON copy">
-                  <p className="muted">A JSON file of the seats, notices, and file list.</p>
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={busy}
-                    onClick={() => {
-                      void run(async () => {
-                        const result = await backend.exportTable(table.id);
-                        setMessage(`Downloaded ${result.filename}.`);
-                      }, "Export ready.");
-                    }}
-                  >
-                    Download table data
-                  </button>
                 </Fold>
 
                 {me.role === "owner" ? (
@@ -914,7 +706,34 @@ export function TableRoom() {
                     <strong>{item.authorName}</strong>
                     <span className="muted">{formatActivityTime(item.createdAt)}</span>
                   </header>
-                  <p>{item.body}</p>
+                  <p>
+                    {linkify(item.body).map((part, index) =>
+                      part.kind === "link" ? (
+                        <a key={index} href={part.text} target="_blank" rel="noreferrer">
+                          {part.text}
+                        </a>
+                      ) : (
+                        <span key={index}>{part.text}</span>
+                      ),
+                    )}
+                  </p>
+                  {item.link && !item.body.includes(item.link) ? (
+                    <a href={item.link} target="_blank" rel="noreferrer">
+                      {item.link}
+                    </a>
+                  ) : null}
+                  {item.fileId ? (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() => {
+                        void run(() => backend.openFile(table.id, item.fileId), "Opening file…");
+                      }}
+                    >
+                      {item.fileName || "Open file"}
+                    </button>
+                  ) : null}
                   {canDeleteChat(me.uid, me.role, item) ? (
                     <button
                       type="button"
@@ -936,9 +755,26 @@ export function TableRoom() {
             onSubmit={(event) => {
               event.preventDefault();
               const draft = chatDraft;
+              const file = chatFile;
+              const link = chatLink;
               void run(async () => {
-                await backend.sendChat(table.id, draft);
+                let fileId = "";
+                let fileName = "";
+                if (file) {
+                  if (file.size > MAX_FILE_BYTES) {
+                    throw new Error("Keep the file under 5 MB.");
+                  }
+                  const saved = await backend.uploadFile(table.id, file, "table", []);
+                  fileId = saved.id;
+                  fileName = saved.name;
+                }
+                const body = draft.trim() || fileName || link.trim();
+                await backend.sendChat(table.id, body, { link, fileId, fileName });
                 setChatDraft("");
+                setChatFile(null);
+                setChatLink("");
+                setShowLink(false);
+                if (fileInputRef.current) fileInputRef.current.value = "";
               }, "Message sent.");
             }}
           >
@@ -952,9 +788,39 @@ export function TableRoom() {
               maxLength={500}
               placeholder="Say something"
             />
-            <button type="submit" disabled={busy || chatDraft.trim().length === 0}>
+            <input
+              ref={fileInputRef}
+              className="sr-only"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
+              onChange={(event) => setChatFile(event.target.files?.[0] ?? null)}
+            />
+            <button type="button" className="secondary" onClick={() => fileInputRef.current?.click()}>
+              Attach
+            </button>
+            <button type="button" className="secondary" onClick={() => setShowLink((open) => !open)}>
+              Link
+            </button>
+            <button type="submit" disabled={busy || (chatDraft.trim().length === 0 && !chatFile && chatLink.trim().length === 0)}>
               Send
             </button>
+            {chatFile ? (
+              <span className="muted chat-pending">
+                {chatFile.name}
+                <button type="button" className="secondary" onClick={() => setChatFile(null)}>
+                  Clear
+                </button>
+              </span>
+            ) : null}
+            {showLink ? (
+              <input
+                value={chatLink}
+                onChange={(event) => setChatLink(event.target.value)}
+                placeholder="https://"
+                inputMode="url"
+                maxLength={500}
+              />
+            ) : null}
           </form>
         </section>
       </div>
