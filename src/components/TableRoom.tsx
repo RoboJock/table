@@ -819,15 +819,17 @@ export function TableRoom() {
               accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
               onChange={(event) => setChatFile(event.target.files?.[0] ?? null)}
             />
-            <button type="button" className="secondary" onClick={() => fileInputRef.current?.click()}>
-              Attach
-            </button>
-            <button type="button" className="secondary" onClick={() => setShowLink((open) => !open)}>
-              Link
-            </button>
-            <button type="submit" disabled={busy || (chatDraft.trim().length === 0 && !chatFile && chatLink.trim().length === 0)}>
-              Send
-            </button>
+            <div className="chat-actions">
+              <button type="button" className="secondary" onClick={() => fileInputRef.current?.click()}>
+                Attach
+              </button>
+              <button type="button" className="secondary" onClick={() => setShowLink((open) => !open)}>
+                Link
+              </button>
+              <button type="submit" disabled={busy || (chatDraft.trim().length === 0 && !chatFile && chatLink.trim().length === 0)}>
+                Send
+              </button>
+            </div>
             {chatFile ? (
               <span className="muted chat-pending">
                 {chatFile.name}

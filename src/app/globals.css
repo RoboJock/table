@@ -1133,8 +1133,22 @@ input[type="file"] {
   overflow: auto;
 }
 
+.room-chat .chat-compose {
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: stretch;
+}
+
 .room-chat .chat-compose input {
+  width: 100%;
   min-width: 0;
+  flex: none;
+}
+
+.chat-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
 }
 
 .chat-pending {
