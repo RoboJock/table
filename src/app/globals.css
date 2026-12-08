@@ -825,6 +825,7 @@ input[type="file"] {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  margin-bottom: 0.85rem;
 }
 
 .owned-head h2 {
@@ -835,6 +836,11 @@ input[type="file"] {
 .owned-block .home-actions {
   margin: 0;
   flex: none;
+}
+
+.owned-block .home-actions button {
+  padding: 0.28rem 0.65rem;
+  font-size: 0.88rem;
 }
 
 .owned-block #create-table,
