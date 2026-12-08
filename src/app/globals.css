@@ -1059,11 +1059,13 @@ input[type="file"] {
 .room-stage {
   display: grid;
   grid-template-columns: minmax(20.5rem, 22rem) minmax(0, 1fr);
-  grid-template-areas: "side focus";
+  grid-template-areas:
+    "side focus"
+    "side chat";
   gap: 0.7rem;
   min-height: 0;
-  align-items: start;
-  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  grid-template-rows: minmax(0, 1fr) auto;
   flex: 1;
   overflow: hidden;
   padding-top: 1.15rem;
@@ -1071,12 +1073,16 @@ input[type="file"] {
 
 .room-stage[data-side="open"] {
   grid-template-columns: minmax(20.5rem, 22rem) minmax(0, 1fr);
-  grid-template-areas: "side focus";
+  grid-template-areas:
+    "side focus"
+    "side chat";
 }
 
 .room-stage[data-side="collapsed"] {
   grid-template-columns: 2.6rem minmax(0, 1fr);
-  grid-template-areas: "side focus";
+  grid-template-areas:
+    "side focus"
+    "side chat";
 }
 
 .room-focus {
@@ -1120,15 +1126,17 @@ input[type="file"] {
 }
 
 .room-chat {
+  grid-area: chat;
   position: relative;
+  justify-self: stretch;
+  align-self: end;
   width: 100%;
   max-width: 100%;
-  height: 12.5rem;
+  height: clamp(16rem, 42vh, 24rem);
   min-height: 8rem;
-  max-height: 42vh;
-  min-width: 20rem;
+  max-height: 48vh;
+  min-width: 16rem;
   overflow: hidden;
-  flex: none;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -1310,7 +1318,7 @@ input[type="file"] {
 .seat-map[data-count="12"],
 .seat-map[data-count="13"] {
   position: relative;
-  width: min(calc(100% - 6.6rem), 24rem, calc(100dvh - 24rem));
+  width: min(calc(100% - 6.6rem), 22rem, calc(100dvh - 30rem));
   height: auto;
   max-height: none;
   aspect-ratio: 1;
@@ -1528,10 +1536,11 @@ button.seat-chip.selected {
   display: grid;
   gap: 0.55rem;
   align-content: start;
-  align-self: start;
+  align-self: stretch;
   margin-top: 0;
   min-height: 0;
-  max-height: 100%;
+  max-height: none;
+  height: auto;
   overflow: auto;
 }
 
@@ -1708,7 +1717,9 @@ button.seat-chip.selected {
     grid-template-columns: 1fr;
     grid-template-areas:
       "side"
-      "focus";
+      "focus"
+      "chat";
+    grid-template-rows: auto;
     overflow: visible;
     align-items: start;
     padding-top: 0;

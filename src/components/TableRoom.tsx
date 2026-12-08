@@ -63,10 +63,10 @@ export function TableRoom() {
     if (window.localStorage.getItem("round-join-code") === "shown") setShowJoinCode(true);
     const box = chatBoxRef.current;
     if (!box) return;
-    const saved = window.localStorage.getItem("round-chat-size");
+    const saved = window.localStorage.getItem("round-chat-layout");
     if (saved) restoreChatSize(box, saved);
     const observer = new ResizeObserver(() => {
-      window.localStorage.setItem("round-chat-size", chatSizeValue(box));
+      window.localStorage.setItem("round-chat-layout", chatSizeValue(box));
     });
     observer.observe(box);
     return () => observer.disconnect();
@@ -798,7 +798,6 @@ export function TableRoom() {
             </>
             ) : null}
           </aside>
-      </div>
         <section className="room-chat" aria-label="Table chat" ref={chatBoxRef}>
           <div
             className="chat-resize"
@@ -957,6 +956,7 @@ export function TableRoom() {
             </div>
           </form>
         </section>
+      </div>
     </div>
   );
 }
