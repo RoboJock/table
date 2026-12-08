@@ -1058,7 +1058,7 @@ input[type="file"] {
 
 .room-stage {
   display: grid;
-  grid-template-columns: minmax(14rem, 17rem) minmax(0, 1fr);
+  grid-template-columns: minmax(20.5rem, 22rem) minmax(0, 1fr);
   grid-template-areas: "side focus";
   gap: 0.7rem;
   min-height: 0;
@@ -1070,7 +1070,7 @@ input[type="file"] {
 }
 
 .room-stage[data-side="open"] {
-  grid-template-columns: minmax(14rem, 17rem) minmax(0, 1fr);
+  grid-template-columns: minmax(20.5rem, 22rem) minmax(0, 1fr);
   grid-template-areas: "side focus";
 }
 
