@@ -1105,9 +1105,9 @@ input[type="file"] {
 .room-chat {
   grid-area: chat;
   justify-self: end;
-  align-self: stretch;
+  align-self: start;
   width: 18rem;
-  height: 100%;
+  height: min(22rem, 100%);
   min-width: 14rem;
   min-height: 12rem;
   max-width: 100%;
@@ -1475,7 +1475,7 @@ button.seat-chip.selected {
   display: grid;
   gap: 0.55rem;
   align-content: start;
-  align-self: stretch;
+  align-self: start;
   min-height: 0;
   max-height: 100%;
   overflow: auto;
