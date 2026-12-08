@@ -1048,7 +1048,7 @@ input[type="file"] {
   grid-template-areas: "side focus chat";
   gap: 0.7rem;
   min-height: 0;
-  align-items: stretch;
+  align-items: safe center;
   flex: 1;
   overflow: hidden;
 }
@@ -1073,7 +1073,7 @@ input[type="file"] {
   min-height: 0;
   max-height: 100%;
   overflow: visible;
-  padding-top: clamp(1.75rem, 10vh, 5.5rem);
+  align-self: safe center;
 }
 
 .presence-key {
@@ -1105,7 +1105,7 @@ input[type="file"] {
 .room-chat {
   grid-area: chat;
   justify-self: end;
-  align-self: start;
+  align-self: safe center;
   width: 18rem;
   height: min(22rem, 100%);
   min-width: 14rem;
@@ -1477,7 +1477,7 @@ button.seat-chip.selected {
   display: grid;
   gap: 0.55rem;
   align-content: start;
-  align-self: start;
+  align-self: safe center;
   min-height: 0;
   max-height: 100%;
   overflow: auto;
@@ -1655,6 +1655,7 @@ button.seat-chip.selected {
       "focus"
       "chat";
     overflow: visible;
+    align-items: start;
   }
 
   .room-chat {
@@ -1665,10 +1666,15 @@ button.seat-chip.selected {
     justify-self: stretch;
   }
 
+  .room-focus,
+  .room-side,
+  .room-chat {
+    align-self: start;
+  }
+
   .room-focus {
     height: auto;
     overflow: visible;
-    padding-top: 0;
   }
 
   .room-head {
