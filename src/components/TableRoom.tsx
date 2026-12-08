@@ -22,7 +22,7 @@ import { useTableApp } from "./AppShell";
 import { Fold } from "./Fold";
 import { SeatMap, seatPlaces } from "./SeatMap";
 
-type SidePanel = "seat" | "notices" | "activity" | "settings";
+type SidePanel = "seat" | "notices" | "activity" | "code" | "settings";
 
 export function TableRoom() {
   const params = useSearchParams();
@@ -65,12 +65,11 @@ export function TableRoom() {
     if (!box) return;
     const saved = window.localStorage.getItem("round-chat-size");
     if (saved) {
-      const [width, height] = saved.split(",");
-      if (width) box.style.width = width;
+      const height = saved.includes(",") ? saved.split(",")[1] : saved;
       if (height) box.style.height = height;
     }
     const observer = new ResizeObserver(() => {
-      window.localStorage.setItem("round-chat-size", `${box.style.width || box.offsetWidth + "px"},${box.style.height || box.offsetHeight + "px"}`);
+      window.localStorage.setItem("round-chat-size", box.style.height || `${box.offsetHeight}px`);
     });
     observer.observe(box);
     return () => observer.disconnect();
@@ -363,21 +362,13 @@ export function TableRoom() {
 
         <aside className={`room-side${sideCollapsed ? " collapsed" : ""}`} aria-label="Table tools">
             <div className="room-side-head">
-              <button
-                type="button"
-                className="side-toggle"
-                aria-expanded={!sideCollapsed}
-                aria-label={sideCollapsed ? "Show panel" : "Hide panel"}
-                onClick={() => setSideCollapsed((collapsed) => !collapsed)}
-              >
-                {sideCollapsed ? "›" : "‹"}
-              </button>
               <div className="room-tools" role="toolbar" aria-label="Table tools">
                 {(
                   [
                     ["seat", "Your seat"],
                     ...(canSendNotice(me.role, me.canNotice) ? [["notices", "Notices"] as [SidePanel, string]] : []),
                     ["activity", "Activity log"],
+                    ["code", "Join code"],
                     ...(me.role === "owner" ? [["settings", "Settings"] as [SidePanel, string]] : []),
                   ] as [SidePanel, string][]
                 ).map(([id, label]) => (
@@ -392,6 +383,15 @@ export function TableRoom() {
                   </button>
                 ))}
               </div>
+              <button
+                type="button"
+                className="side-toggle"
+                aria-expanded={!sideCollapsed}
+                aria-label={sideCollapsed ? "Show panel" : "Hide panel"}
+                onClick={() => setSideCollapsed((collapsed) => !collapsed)}
+              >
+                {sideCollapsed ? "›" : "‹"}
+              </button>
             </div>
             {panel === "seat" ? (
               <form
@@ -717,6 +717,8 @@ export function TableRoom() {
                   </Fold>
               </div>
             ) : null}
+            {panel === "code" ? (
+            <>
             <div className="code">
               <span className="muted">Join code</span>
               <span className="mono">{showJoinCode ? table.joinCode || "—" : "••••••"}</span>
@@ -796,8 +798,34 @@ export function TableRoom() {
                 )}
               </div>
             ) : null}
+            </>
+            ) : null}
           </aside>
+      </div>
         <section className="room-chat" aria-label="Table chat" ref={chatBoxRef}>
+          <div
+            className="chat-resize"
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize chat"
+            onPointerDown={(event) => {
+              const box = chatBoxRef.current;
+              if (!box) return;
+              event.preventDefault();
+              const startY = event.clientY;
+              const startHeight = box.getBoundingClientRect().height;
+              const move = (ev: PointerEvent) => {
+                const next = Math.min(window.innerHeight * 0.42, Math.max(128, startHeight - (ev.clientY - startY)));
+                box.style.height = `${next}px`;
+              };
+              const stop = () => {
+                window.removeEventListener("pointermove", move);
+                window.removeEventListener("pointerup", stop);
+              };
+              window.addEventListener("pointermove", move);
+              window.addEventListener("pointerup", stop);
+            }}
+          />
           <div className="chat-pop" role="log">
             {messages.length === 0 ? (
               <p className="muted">No messages yet.</p>
@@ -925,7 +953,6 @@ export function TableRoom() {
             </div>
           </form>
         </section>
-      </div>
     </div>
   );
 }
