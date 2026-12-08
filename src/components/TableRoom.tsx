@@ -64,12 +64,9 @@ export function TableRoom() {
     const box = chatBoxRef.current;
     if (!box) return;
     const saved = window.localStorage.getItem("round-chat-size");
-    if (saved) {
-      const height = saved.includes(",") ? saved.split(",")[1] : saved;
-      if (height) box.style.height = height;
-    }
+    if (saved) restoreChatSize(box, saved);
     const observer = new ResizeObserver(() => {
-      window.localStorage.setItem("round-chat-size", box.style.height || `${box.offsetHeight}px`);
+      window.localStorage.setItem("round-chat-size", chatSizeValue(box));
     });
     observer.observe(box);
     return () => observer.disconnect();
@@ -807,23 +804,30 @@ export function TableRoom() {
             className="chat-resize"
             role="separator"
             aria-orientation="horizontal"
-            aria-label="Resize chat"
+            aria-label="Resize chat height"
             onPointerDown={(event) => {
-              const box = chatBoxRef.current;
-              if (!box) return;
               event.preventDefault();
-              const startY = event.clientY;
-              const startHeight = box.getBoundingClientRect().height;
-              const move = (ev: PointerEvent) => {
-                const next = Math.min(window.innerHeight * 0.42, Math.max(128, startHeight - (ev.clientY - startY)));
-                box.style.height = `${next}px`;
-              };
-              const stop = () => {
-                window.removeEventListener("pointermove", move);
-                window.removeEventListener("pointerup", stop);
-              };
-              window.addEventListener("pointermove", move);
-              window.addEventListener("pointerup", stop);
+              resizeChatBox(chatBoxRef.current, event.clientY, event.clientX, "height");
+            }}
+          />
+          <div
+            className="chat-resize-x left"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize chat width from the left"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              resizeChatBox(chatBoxRef.current, event.clientY, event.clientX, "left");
+            }}
+          />
+          <div
+            className="chat-resize-x right"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize chat width from the right"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              resizeChatBox(chatBoxRef.current, event.clientY, event.clientX, "right");
             }}
           />
           <div className="chat-pop" role="log">
@@ -955,6 +959,66 @@ export function TableRoom() {
         </section>
     </div>
   );
+}
+
+function chatSizeValue(box: HTMLElement) {
+  const height = box.style.height || `${box.offsetHeight}px`;
+  const width = box.style.width || "100%";
+  const marginLeft = box.style.marginLeft || "0px";
+  const marginRight = box.style.marginRight || "0px";
+  return [height, width, marginLeft, marginRight].join("|");
+}
+
+function restoreChatSize(box: HTMLElement, saved: string) {
+  if (saved.includes("|")) {
+    const [height, width, marginLeft, marginRight] = saved.split("|");
+    if (height) box.style.height = height;
+    if (width) box.style.width = width;
+    if (marginLeft) box.style.marginLeft = marginLeft;
+    if (marginRight) box.style.marginRight = marginRight;
+    return;
+  }
+  const height = saved.includes(",") ? saved.split(",")[1] : saved;
+  if (height) box.style.height = height;
+}
+
+function resizeChatBox(box: HTMLElement | null, clientY: number, clientX: number, edge: "height" | "left" | "right") {
+  if (!box) return;
+  const parent = box.parentElement;
+  if (!parent) return;
+  const startY = clientY;
+  const startX = clientX;
+  const start = box.getBoundingClientRect();
+  const bounds = parent.getBoundingClientRect();
+  const startLeft = start.left - bounds.left;
+  const startRight = bounds.right - start.right;
+  const startWidth = start.width;
+  const startHeight = start.height;
+  const minWidth = 320;
+  const move = (ev: PointerEvent) => {
+    if (edge === "height") {
+      const next = Math.min(window.innerHeight * 0.42, Math.max(128, startHeight - (ev.clientY - startY)));
+      box.style.height = `${next}px`;
+      return;
+    }
+    if (edge === "left") {
+      const width = Math.min(bounds.width - startRight, Math.max(minWidth, startWidth - (ev.clientX - startX)));
+      box.style.width = `${width}px`;
+      box.style.marginRight = `${startRight}px`;
+      box.style.marginLeft = "auto";
+      return;
+    }
+    const width = Math.min(bounds.width - startLeft, Math.max(minWidth, startWidth + (ev.clientX - startX)));
+    box.style.width = `${width}px`;
+    box.style.marginLeft = `${startLeft}px`;
+    box.style.marginRight = "auto";
+  };
+  const stop = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", stop);
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", stop);
 }
 
 const CHAT_NAME_COLORS = ["#e07a7a", "#e2b340", "#7eb6e0", "#c58be0", "#6fbf9a", "#e09262", "#8fd0c8", "#e7a0c4"];

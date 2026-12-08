@@ -1120,10 +1120,13 @@ input[type="file"] {
 }
 
 .room-chat {
+  position: relative;
   width: 100%;
+  max-width: 100%;
   height: 12.5rem;
   min-height: 8rem;
   max-height: 42vh;
+  min-width: 20rem;
   overflow: hidden;
   flex: none;
   background: var(--panel);
@@ -1151,6 +1154,24 @@ input[type="file"] {
   margin: 0.22rem auto 0;
   border-radius: 999px;
   background: var(--line);
+}
+
+.chat-resize-x {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0.55rem;
+  cursor: ew-resize;
+  touch-action: none;
+  z-index: 1;
+}
+
+.chat-resize-x.left {
+  left: 0;
+}
+
+.chat-resize-x.right {
+  right: 0;
 }
 
 .room-chat .chat-pop {
