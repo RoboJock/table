@@ -717,7 +717,12 @@ export function TableRoom() {
                       ),
                     )}
                   </p>
-                  {item.link && !item.body.includes(item.link) ? (
+                  {item.link &&
+                  !linkify(item.body).some(
+                    (part) =>
+                      part.kind === "link" &&
+                      part.text.replace(/\/+$/, "") === item.link.replace(/\/+$/, ""),
+                  ) ? (
                     <a href={item.link} target="_blank" rel="noreferrer">
                       {item.link}
                     </a>
