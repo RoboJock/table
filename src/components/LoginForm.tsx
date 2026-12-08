@@ -18,7 +18,9 @@ export function LoginForm() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
-  if (ready && user) {
+  if (!ready) return <p className="status">Loading…</p>;
+
+  if (user) {
     return (
       <div className="login-page">
         <section className="panel stack login-card">

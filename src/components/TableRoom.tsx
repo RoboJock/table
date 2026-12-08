@@ -163,6 +163,12 @@ export function TableRoom() {
     }
   }, [presence, me, table, tableId]);
 
+  useEffect(() => {
+    if (!selectedUid) return;
+    const detail = document.querySelector(".seat-detail");
+    if (detail instanceof HTMLElement) detail.scrollIntoView({ block: "nearest" });
+  }, [selectedUid]);
+
   if (!tableId) {
     return (
       <section className="panel">

@@ -473,6 +473,7 @@ label.choice .muted {
 .chat-remove,
 .chat-line button {
   align-self: start;
+  justify-self: start;
   width: auto;
   height: auto;
   padding: 0.12rem 0.45rem;
@@ -1144,8 +1145,8 @@ input[type="file"] {
   min-width: 0;
   min-height: 0;
   max-height: 100%;
-  overflow: visible;
-  align-self: start;
+  overflow: auto;
+  align-self: stretch;
   padding-top: 0.35rem;
 }
 
