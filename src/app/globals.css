@@ -451,6 +451,20 @@ label.choice .muted {
   white-space: nowrap;
 }
 
+.chat-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  min-width: 0;
+}
+
+.chat-crown {
+  width: 0.9rem;
+  height: 0.9rem;
+  color: #e2b340;
+  flex: none;
+}
+
 .chat-line p {
   margin: 0;
   white-space: pre-wrap;
@@ -1048,7 +1062,8 @@ input[type="file"] {
   grid-template-areas: "side focus chat";
   gap: 0.7rem;
   min-height: 0;
-  align-items: safe center;
+  align-items: start;
+  grid-template-rows: minmax(0, 1fr);
   flex: 1;
   overflow: hidden;
 }
@@ -1105,13 +1120,14 @@ input[type="file"] {
 .room-chat {
   grid-area: chat;
   justify-self: end;
-  align-self: safe center;
+  align-self: start;
+  margin-top: clamp(6rem, 26vh, 16rem);
   width: 18rem;
   height: min(22rem, 100%);
   min-width: 14rem;
   min-height: 12rem;
   max-width: 100%;
-  max-height: 100%;
+  max-height: calc(100% - clamp(6rem, 26vh, 16rem));
   resize: both;
   overflow: hidden;
   background: var(--panel);
@@ -1477,9 +1493,10 @@ button.seat-chip.selected {
   display: grid;
   gap: 0.55rem;
   align-content: start;
-  align-self: safe center;
+  align-self: start;
+  margin-top: clamp(6rem, 26vh, 16rem);
   min-height: 0;
-  max-height: 100%;
+  max-height: calc(100% - clamp(6rem, 26vh, 16rem));
   overflow: auto;
 }
 
@@ -1513,9 +1530,9 @@ button.seat-chip.selected {
 
 .room-side-head {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 0.4rem;
 }
 
 .side-toggle {
@@ -1670,6 +1687,8 @@ button.seat-chip.selected {
   .room-side,
   .room-chat {
     align-self: start;
+    margin-top: 0;
+    max-height: none;
   }
 
   .room-focus {

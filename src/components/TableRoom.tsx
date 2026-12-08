@@ -38,7 +38,7 @@ export function TableRoom() {
   const [chatFile, setChatFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const chatBoxRef = useRef<HTMLElement>(null);
-  const [showJoinCode, setShowJoinCode] = useState(true);
+  const [showJoinCode, setShowJoinCode] = useState(false);
   const [presence, setPresence] = useState<PresenceDoc[]>([]);
   const [me, setMe] = useState<MemberDoc | null>(null);
   const [rename, setRename] = useState("");
@@ -53,14 +53,14 @@ export function TableRoom() {
   const [message, setMessage] = useState("");
   const [live, setLive] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [panel, setPanel] = useState<SidePanel | null>(null);
+  const [panel, setPanel] = useState<SidePanel>("activity");
   const [sideCollapsed, setSideCollapsed] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [friendList, setFriendList] = useState<FriendDoc[]>([]);
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
 
   useEffect(() => {
-    if (window.localStorage.getItem("round-join-code") === "hidden") setShowJoinCode(false);
+    if (window.localStorage.getItem("round-join-code") === "shown") setShowJoinCode(true);
     const box = chatBoxRef.current;
     if (!box) return;
     const saved = window.localStorage.getItem("round-chat-size");
@@ -167,7 +167,7 @@ export function TableRoom() {
   }
 
   function togglePanel(next: SidePanel) {
-    setPanel((current) => (current === next ? null : next));
+    setPanel(next);
     setSideCollapsed(false);
   }
 
@@ -372,123 +372,27 @@ export function TableRoom() {
               >
                 {sideCollapsed ? "›" : "‹"}
               </button>
-              {panel ? (
-                <strong>
-                  {panel === "seat"
-                    ? "Your seat"
-                    : panel === "notices"
-                      ? "Notices"
-                      : panel === "activity"
-                        ? "Activity log"
-                        : "Settings"}
-                </strong>
-              ) : null}
-              {panel ? (
-                <button type="button" className="secondary" onClick={() => setPanel(null)}>
-                  Close
-                </button>
-              ) : null}
-            </div>
-            <div className="code">
-              <span className="muted">Join code</span>
-              <span className="mono">{showJoinCode ? table.joinCode || "—" : "••••••"}</span>
-              <button
-                type="button"
-                className="secondary code-eye"
-                aria-pressed={showJoinCode}
-                aria-label={showJoinCode ? "Hide join code" : "Show join code"}
-                onClick={() => {
-                  setShowJoinCode((shown) => {
-                    const next = !shown;
-                    window.localStorage.setItem("round-join-code", next ? "shown" : "hidden");
-                    return next;
-                  });
-                }}
-              >
-                {showJoinCode ? <EyeOffIcon /> : <EyeIcon />}
-              </button>
-              {showJoinCode && table.joinCode ? (
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(table.joinCode).then(
-                      () => setMessage("Code copied."),
-                      () => setMessage("Couldn't copy the code."),
-                    );
-                  }}
-                >
-                  Copy
-                </button>
-              ) : null}
-              {mayInvite(me.role, me.canInvite) ? (
-                <button
-                  type="button"
-                  className="secondary"
-                  aria-expanded={inviteOpen}
-                  onClick={() => {
-                    setInviteOpen((open) => !open);
-                    if (!inviteOpen) {
-                      void backend.listFriends().then(
-                        (lists) => setFriendList(lists.friends),
-                        (error: unknown) =>
-                          setMessage(error instanceof Error ? error.message : "Couldn't load your friends."),
-                      );
-                    }
-                  }}
-                >
-                  Invite
-                </button>
-              ) : null}
-            </div>
-            {inviteOpen && mayInvite(me.role, me.canInvite) ? (
-              <div className="stack">
-                {friendList.filter((friend) => !members.some((member) => member.uid === friend.uid)).length === 0 ? (
-                  <p className="muted">No friends left to ask.</p>
-                ) : (
-                  friendList
-                    .filter((friend) => !members.some((member) => member.uid === friend.uid))
-                    .map((friend) => (
-                      <div className="row" key={friend.uid}>
-                        <strong>{friend.name}</strong>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => {
-                            void run(
-                              () => backend.inviteFriend(table.id, friend.uid),
-                              `Asked ${friend.name} to sit.`,
-                            );
-                          }}
-                        >
-                          Ask them to sit
-                        </button>
-                      </div>
-                    ))
-                )}
+              <div className="room-tools" role="toolbar" aria-label="Table tools">
+                {(
+                  [
+                    ["seat", "Your seat"],
+                    ...(canSendNotice(me.role, me.canNotice) ? [["notices", "Notices"] as [SidePanel, string]] : []),
+                    ["activity", "Activity log"],
+                    ...(me.role === "owner" ? [["settings", "Settings"] as [SidePanel, string]] : []),
+                  ] as [SidePanel, string][]
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={panel === id ? "" : "secondary"}
+                    aria-pressed={panel === id}
+                    onClick={() => togglePanel(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
-            ) : null}
-            <div className="room-tools" role="toolbar" aria-label="Table tools">
-              {(
-                [
-                  ["seat", "Your seat"],
-                  ["notices", "Notices"],
-                  ["activity", "Activity log"],
-                  ...(me.role === "owner" ? [["settings", "Settings"] as const] : []),
-                ] as [SidePanel, string][]
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={panel === id ? "" : "secondary"}
-                  aria-pressed={panel === id}
-                  onClick={() => togglePanel(id)}
-                >
-                  {label}
-                </button>
-              ))}
             </div>
-
             {panel === "seat" ? (
               <form
                 className="stack"
@@ -813,6 +717,85 @@ export function TableRoom() {
                   </Fold>
               </div>
             ) : null}
+            <div className="code">
+              <span className="muted">Join code</span>
+              <span className="mono">{showJoinCode ? table.joinCode || "—" : "••••••"}</span>
+              <button
+                type="button"
+                className="secondary code-eye"
+                aria-pressed={showJoinCode}
+                aria-label={showJoinCode ? "Hide join code" : "Show join code"}
+                onClick={() => {
+                  setShowJoinCode((shown) => {
+                    const next = !shown;
+                    window.localStorage.setItem("round-join-code", next ? "shown" : "hidden");
+                    return next;
+                  });
+                }}
+              >
+                {showJoinCode ? <EyeOffIcon /> : <EyeIcon />}
+              </button>
+              {showJoinCode && table.joinCode ? (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(table.joinCode).then(
+                      () => setMessage("Code copied."),
+                      () => setMessage("Couldn't copy the code."),
+                    );
+                  }}
+                >
+                  Copy
+                </button>
+              ) : null}
+              {mayInvite(me.role, me.canInvite) ? (
+                <button
+                  type="button"
+                  className="secondary"
+                  aria-expanded={inviteOpen}
+                  onClick={() => {
+                    setInviteOpen((open) => !open);
+                    if (!inviteOpen) {
+                      void backend.listFriends().then(
+                        (lists) => setFriendList(lists.friends),
+                        (error: unknown) =>
+                          setMessage(error instanceof Error ? error.message : "Couldn't load your friends."),
+                      );
+                    }
+                  }}
+                >
+                  Invite
+                </button>
+              ) : null}
+            </div>
+            {inviteOpen && mayInvite(me.role, me.canInvite) ? (
+              <div className="stack">
+                {friendList.filter((friend) => !members.some((member) => member.uid === friend.uid)).length === 0 ? (
+                  <p className="muted">No friends left to ask.</p>
+                ) : (
+                  friendList
+                    .filter((friend) => !members.some((member) => member.uid === friend.uid))
+                    .map((friend) => (
+                      <div className="row" key={friend.uid}>
+                        <strong>{friend.name}</strong>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            void run(
+                              () => backend.inviteFriend(table.id, friend.uid),
+                              `Asked ${friend.name} to sit.`,
+                            );
+                          }}
+                        >
+                          Ask them to sit
+                        </button>
+                      </div>
+                    ))
+                )}
+              </div>
+            ) : null}
           </aside>
         <section className="room-chat" aria-label="Table chat" ref={chatBoxRef}>
           <div className="chat-pop" role="log">
@@ -822,7 +805,10 @@ export function TableRoom() {
               messages.slice(-80).map((item) => (
                 <article className="chat-line" key={item.id}>
                   <header>
-                    <strong>{item.authorName}</strong>
+                    <strong className="chat-name" style={{ color: chatNameColor(item.authorId) }}>
+                      {item.authorName}
+                      {item.authorId === table.ownerId ? <CrownIcon /> : null}
+                    </strong>
                     <span className="muted">{formatActivityTime(item.createdAt)}</span>
                     {canDeleteChat(me.uid, me.role, item) ? (
                       <button
@@ -941,6 +927,25 @@ export function TableRoom() {
         </section>
       </div>
     </div>
+  );
+}
+
+const CHAT_NAME_COLORS = ["#e07a7a", "#e2b340", "#7eb6e0", "#c58be0", "#6fbf9a", "#e09262", "#8fd0c8", "#e7a0c4"];
+
+function chatNameColor(id: string): string {
+  let hash = 0;
+  for (let index = 0; index < id.length; index += 1) hash = (hash * 31 + id.charCodeAt(index)) >>> 0;
+  return CHAT_NAME_COLORS[hash % CHAT_NAME_COLORS.length];
+}
+
+function CrownIcon() {
+  return (
+    <svg className="chat-crown" viewBox="0 0 24 24" role="img" aria-label="Table owner">
+      <path
+        fill="currentColor"
+        d="M3 17.5h18l-1.4-8.2-4.8 3.4L12 6.2 9.2 12.7 4.4 9.3 3 17.5zm1.2 2h15.6v1.6H4.2v-1.6z"
+      />
+    </svg>
   );
 }
 
