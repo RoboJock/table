@@ -815,7 +815,38 @@ input[type="file"] {
 }
 
 .owned-block {
-  padding: 0.55rem 0.75rem 0.6rem;
+  width: min(100%, 34rem);
+  margin-inline: auto;
+  padding: 0.7rem 0.85rem 0.75rem;
+}
+
+.owned-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.owned-head h2 {
+  margin: 0;
+  font-size: 1.02rem;
+}
+
+.owned-block .home-actions {
+  margin: 0;
+  flex: none;
+}
+
+.owned-block .home-actions button.create {
+  background: var(--spruce);
+  color: var(--paper);
+  border-color: transparent;
+}
+
+.owned-block .home-actions button.join {
+  background: var(--mark-seat);
+  color: #1c140e;
+  border-color: transparent;
 }
 
 .owned-block .table-list {
@@ -913,19 +944,6 @@ input[type="file"] {
   display: grid;
   gap: 0.25rem;
   text-align: center;
-}
-
-.your-tables {
-  align-items: center;
-  text-align: center;
-}
-
-.your-tables h2 {
-  font-family: var(--font-display), Georgia, serif;
-  font-size: 2rem;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  margin: 0.4rem 0 0;
 }
 
 .home-actions {

@@ -15,9 +15,9 @@ function HomeIntro({ signedIn }: { signedIn: boolean }) {
     <section className="landing">
       <TableMark />
       <h1>Round</h1>
-      <p className="lede">Sit down with a small group.</p>
+      <p className="lede">A table for your group.</p>
       <ul className="intro-lines">
-        <li>Open up a table for your group.</li>
+        <li>Open up or join a table for your group.</li>
         <li>Invite by email, or code.</li>
         {signedIn ? null : <li>Sign in to begin.</li>}
       </ul>
@@ -152,9 +152,6 @@ export function Home() {
   return (
     <div className="home stack">
       <HomeIntro signedIn />
-      <section className="stack your-tables">
-        <h2>Your tables</h2>
-      </section>
 
       {friends.invites.length > 0 ? (
         <section className="panel stack">
@@ -213,27 +210,31 @@ export function Home() {
         </section>
       ) : null}
 
-      <div className="row home-actions">
-        <button
-          type="button"
-          className={homeAction === "create" ? "" : "secondary"}
-          aria-expanded={homeAction === "create"}
-          onClick={() => setHomeAction((current) => (current === "create" ? null : "create"))}
-        >
-          Create
-        </button>
-        <button
-          type="button"
-          className={homeAction === "join" ? "" : "secondary"}
-          aria-expanded={homeAction === "join"}
-          onClick={() => setHomeAction((current) => (current === "join" ? null : "join"))}
-        >
-          Join
-        </button>
-      </div>
+      <section className="panel owned-block">
+        <div className="owned-head">
+          <h2>Tables currently seated at:</h2>
+          <div className="row home-actions">
+            <button
+              type="button"
+              className="create"
+              aria-expanded={homeAction === "create"}
+              onClick={() => setHomeAction((current) => (current === "create" ? null : "create"))}
+            >
+              Create
+            </button>
+            <button
+              type="button"
+              className="join"
+              aria-expanded={homeAction === "join"}
+              onClick={() => setHomeAction((current) => (current === "join" ? null : "join"))}
+            >
+              Join
+            </button>
+          </div>
+        </div>
 
       {homeAction === "create" ? (
-      <section className="panel stack" id="create-table">
+      <div className="stack" id="create-table">
         <form className="stack" onSubmit={(event) => void createTable(event)}>
           <div className="field-pair">
             <label>
@@ -291,11 +292,11 @@ export function Home() {
             </button>
           </div>
         </form>
-      </section>
+      </div>
       ) : null}
 
       {homeAction === "join" ? (
-      <section className="panel stack" id="join-code">
+      <div className="stack" id="join-code">
         <p className="muted">Type the 6-character code. If you’re already at that table, it opens.</p>
         <form className="stack" onSubmit={(event) => void lookUpCode(event)}>
           <label>
@@ -346,11 +347,9 @@ export function Home() {
             </ul>
           </div>
         ) : null}
-      </section>
+      </div>
       ) : null}
 
-      <section className="panel owned-block">
-        <h2>Tables you own</h2>
         {activeOwned.length === 0 ? (
           <p className="muted">You don’t have any yet.</p>
         ) : (
