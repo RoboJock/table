@@ -13,6 +13,11 @@ service cloud.firestore {
       return signedIn() && exists(memberPath(tableId));
     }
 
+    // exists() misses a seat created in this same join. existsAfter sees it.
+    function isMemberAfter(tableId) {
+      return signedIn() && existsAfter(memberPath(tableId));
+    }
+
     function isOwner(tableId) {
       return signedIn()
         && get(/databases/$(database)/documents/tables/$(tableId)).data.ownerId == request.auth.uid;
@@ -636,7 +641,7 @@ service cloud.firestore {
 
       match /activity/{activityId} {
         allow read: if isMember(tableId);
-        allow create: if isMember(tableId) && activityCreateOk();
+        allow create: if (isMember(tableId) || isMemberAfter(tableId)) && activityCreateOk();
         allow update: if false;
         allow delete: if isOwner(tableId);
       }
