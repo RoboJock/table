@@ -202,6 +202,7 @@ export function buildMember(input: {
   email?: string;
   noticesMuted?: boolean;
   canInvite?: boolean;
+  canNotice?: boolean;
   photo?: string;
   joinedAt?: number;
 }): MemberDoc {
@@ -213,6 +214,7 @@ export function buildMember(input: {
     email: cleanEmail(input.email ?? ""),
     noticesMuted: input.noticesMuted === true,
     canInvite: input.canInvite === true,
+    canNotice: input.canNotice === true,
     photo: cleanPhoto(input.photo ?? ""),
     joinedAt: input.joinedAt ?? Date.now(),
   };
@@ -272,6 +274,7 @@ export function memberPayload(member: MemberDoc): Omit<MemberDoc, "uid"> {
     email: member.email,
     noticesMuted: member.noticesMuted,
     canInvite: member.canInvite === true,
+    canNotice: member.canNotice === true,
     photo: member.photo || "",
     joinedAt: member.joinedAt,
   };
@@ -295,8 +298,8 @@ export function canManageTable(role: MemberRole | null | undefined): boolean {
   return role === "owner";
 }
 
-export function canSendNotice(role: MemberRole | null | undefined): boolean {
-  return role === "owner" || role === "member";
+export function canSendNotice(role: MemberRole | null | undefined, canNotice = false): boolean {
+  return role === "owner" || (role === "member" && canNotice);
 }
 
 export function memberEmailsForNotice(members: MemberDoc[]): string[] {

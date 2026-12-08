@@ -67,6 +67,7 @@ import {
 import {
   buildMember,
   buildTable,
+  canSendNotice,
   cleanDisplayName,
   cleanEmail,
   cleanJoinCode,
@@ -194,6 +195,7 @@ export type Backend = {
   inviteFriend(tableId: string, friendUid: string): Promise<void>;
   declineInvite(tableId: string): Promise<void>;
   setInvitePrivilege(tableId: string, uid: string, canInvite: boolean): Promise<void>;
+  setNoticePrivilege(tableId: string, uid: string, canNotice: boolean): Promise<void>;
   updateAccount(name: string, photo: string): Promise<void>;
   changePassword(currentPassword: string, nextPassword: string): Promise<void>;
   listAccountTables(): Promise<AccountTable[]>;
@@ -345,6 +347,7 @@ function readMember(uid: string, data: Record<string, unknown>): MemberDoc {
     email: typeof data.email === "string" ? data.email : "",
     noticesMuted: data.noticesMuted === true,
     canInvite: data.canInvite === true,
+    canNotice: data.canNotice === true,
     photo: cleanPhoto(data.photo),
     joinedAt: data.joinedAt,
   };
@@ -726,6 +729,9 @@ function notConfiguredBackend(): Backend {
       missing();
     },
     async setInvitePrivilege() {
+      missing();
+    },
+    async setNoticePrivilege() {
       missing();
     },
     async updateAccount() {
@@ -1731,6 +1737,10 @@ export function createBackend(): Backend {
       try {
         const user = requireUser();
         const { db: store } = services();
+        const opened = await this.openTable(tableId);
+        if (!canSendNotice(opened.me.role, opened.me.canNotice)) {
+          throw new Error("Only the owner can email this table.");
+        }
         const base = noticeWorkerUrl();
         if (!base) {
           throw new Error("Notices aren't set up yet.");
@@ -1763,7 +1773,6 @@ export function createBackend(): Backend {
         if (typeof payload.noticeId !== "string" || typeof payload.recipientCount !== "number") {
           throw new Error("The notice didn't go through.");
         }
-        const opened = await this.openTable(tableId);
         await writeActivity(
           store,
           tableId.trim(),
@@ -2108,6 +2117,23 @@ export function createBackend(): Backend {
         await updateDoc(doc(store, "tables", opened.table.id, "members", target), {
           ...memberPayload(member),
           canInvite: canInvite === true,
+        });
+      } catch (error) {
+        throw friendly(error);
+      }
+    },
+    async setNoticePrivilege(tableId, uid, canNotice) {
+      try {
+        const user = requireUser();
+        const { db: store } = services();
+        const target = cleanUid(uid);
+        const opened = await this.openTable(tableId);
+        if (opened.me.role !== "owner") throw new Error("Only the owner can do that.");
+        const member = opened.members.find((item) => item.uid === target);
+        if (!member || member.role === "owner") throw new Error("Pick someone else at the table.");
+        await updateDoc(doc(store, "tables", opened.table.id, "members", target), {
+          ...memberPayload(member),
+          canNotice: canNotice === true,
         });
       } catch (error) {
         throw friendly(error);

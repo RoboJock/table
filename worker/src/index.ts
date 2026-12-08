@@ -122,6 +122,9 @@ async function handleSendNotice(request: Request, env: Env): Promise<Response> {
   const members = await firestoreListMembers(env.FIREBASE_PROJECT_ID, idToken, tableId);
   const me = members.find((member) => member.uid === uid);
   if (!me) throw new Error("Only people at this table can send a notice.");
+  if (me.role !== "owner" && me.canNotice !== true) {
+    throw new Error("Only the owner can email this table.");
+  }
 
   const recipients = collectRecipientEmails(members);
   if (recipients.length === 0) {
@@ -306,6 +309,8 @@ async function firestoreListMembers(
       email: stringField(doc.fields ?? {}, "email"),
       displayName: stringField(doc.fields ?? {}, "displayName"),
       noticesMuted: booleanField(doc.fields ?? {}, "noticesMuted"),
+      role: stringField(doc.fields ?? {}, "role"),
+      canNotice: booleanField(doc.fields ?? {}, "canNotice"),
     };
   });
 }

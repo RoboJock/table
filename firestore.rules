@@ -101,12 +101,13 @@ service cloud.firestore {
     }
 
     function memberCreateOk(tableId, uid) {
-      return request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'photo', 'joinedAt'])
+      return request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'canNotice', 'photo', 'joinedAt'])
         && displayNameOk(request.resource.data.displayName)
         && seatNoteOk(request.resource.data.seatNote)
         && emailOk(request.resource.data.email)
         && request.resource.data.noticesMuted is bool
         && request.resource.data.canInvite == false
+        && request.resource.data.canNotice == false
         && photoOk(request.resource.data.photo)
         && numberOk(request.resource.data.joinedAt)
         && request.resource.data.role in ['owner', 'member']
@@ -136,10 +137,14 @@ service cloud.firestore {
         && seatNoteOk(request.resource.data.seatNote)
         && emailOk(request.resource.data.email)
         && request.resource.data.noticesMuted is bool
-        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'photo', 'joinedAt'])
+        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'canNotice', 'photo', 'joinedAt'])
         && (
           !('canInvite' in request.resource.data)
           || request.resource.data.canInvite == (resource.data.get('canInvite', false) == true)
+        )
+        && (
+          !('canNotice' in request.resource.data)
+          || request.resource.data.canNotice == (resource.data.get('canNotice', false) == true)
         )
         && photoOk(request.resource.data.get('photo', ''));
     }
@@ -149,8 +154,26 @@ service cloud.firestore {
       return isOwner(tableId)
         && request.auth.uid != resource.id
         && resource.data.role == 'member'
-        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'photo', 'joinedAt'])
+        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'canNotice', 'photo', 'joinedAt'])
         && request.resource.data.canInvite is bool
+        && request.resource.data.canNotice == (resource.data.get('canNotice', false) == true)
+        && request.resource.data.displayName == resource.data.displayName
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.seatNote == resource.data.seatNote
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.noticesMuted == resource.data.noticesMuted
+        && request.resource.data.get('photo', '') == resource.data.get('photo', '')
+        && request.resource.data.joinedAt == resource.data.joinedAt;
+    }
+
+    // Owner turns email on or off for someone else. The rest of the seat stays put.
+    function ownerSetsNoticeOk(tableId) {
+      return isOwner(tableId)
+        && request.auth.uid != resource.id
+        && resource.data.role == 'member'
+        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'canNotice', 'photo', 'joinedAt'])
+        && request.resource.data.canNotice is bool
+        && request.resource.data.canInvite == (resource.data.get('canInvite', false) == true)
         && request.resource.data.displayName == resource.data.displayName
         && request.resource.data.role == resource.data.role
         && request.resource.data.seatNote == resource.data.seatNote
@@ -306,12 +329,13 @@ service cloud.firestore {
     // Same transaction as ownerTransferOk: promote the chosen member, demote the caller.
     function ownerHandsOffRoleOk(tableId) {
       return isOwner(tableId)
-        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'photo', 'joinedAt'])
+        && request.resource.data.keys().hasOnly(['displayName', 'role', 'seatNote', 'email', 'noticesMuted', 'canInvite', 'canNotice', 'photo', 'joinedAt'])
         && request.resource.data.displayName == resource.data.displayName
         && request.resource.data.seatNote == resource.data.seatNote
         && request.resource.data.email == resource.data.email
         && request.resource.data.noticesMuted == resource.data.noticesMuted
         && request.resource.data.canInvite == (resource.data.get('canInvite', false) == true)
+        && request.resource.data.canNotice == (resource.data.get('canNotice', false) == true)
         && request.resource.data.get('photo', '') == resource.data.get('photo', '')
         && request.resource.data.joinedAt == resource.data.joinedAt
         && request.resource.data.role in ['owner', 'member']
@@ -618,7 +642,8 @@ service cloud.firestore {
 
         allow update: if (isMember(tableId) && memberSelfUpdateOk())
           || ownerHandsOffRoleOk(tableId)
-          || ownerSetsInviteOk(tableId);
+          || ownerSetsInviteOk(tableId)
+          || ownerSetsNoticeOk(tableId);
 
         allow delete: if isOwner(tableId)
           || (signedIn() && request.auth.uid == uid);
@@ -626,7 +651,12 @@ service cloud.firestore {
 
       match /notices/{noticeId} {
         allow read: if isMember(tableId);
-        allow create: if isMember(tableId) && noticeCreateOk();
+        allow create: if isMember(tableId)
+          && noticeCreateOk()
+          && (
+            isOwner(tableId)
+            || get(/databases/$(database)/documents/tables/$(tableId)/members/$(request.auth.uid)).data.canNotice == true
+          );
         allow update: if false;
         allow delete: if isOwner(tableId);
       }

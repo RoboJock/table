@@ -7,7 +7,7 @@ import { formatActivityTime } from "../lib/activity";
 import { canDeleteChat } from "../lib/chat";
 import { fileVisibilityLabel, formatFileSize } from "../lib/files";
 import { mayInvite } from "../lib/friends";
-import { joinPolicyLabel, MAX_SEATS, seatsRemaining, sortMembers } from "../lib/tables";
+import { canSendNotice, joinPolicyLabel, MAX_SEATS, seatsRemaining, sortMembers } from "../lib/tables";
 import type {
   ActivityDoc,
   ChatMessage,
@@ -56,6 +56,7 @@ export function TableRoom() {
   const [live, setLive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState<SidePanel | null>(null);
+  const [sideCollapsed, setSideCollapsed] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [friendList, setFriendList] = useState<FriendDoc[]>([]);
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
@@ -154,6 +155,7 @@ export function TableRoom() {
 
   function togglePanel(next: SidePanel) {
     setPanel((current) => (current === next ? null : next));
+    setSideCollapsed(false);
   }
 
   function changeSeats(next: number) {
@@ -217,7 +219,7 @@ export function TableRoom() {
         </p>
       ) : null}
 
-      <div className="room-stage" data-side={panel ? "open" : "closed"}>
+      <div className="room-stage" data-side={panel ? (sideCollapsed ? "collapsed" : "open") : "closed"}>
         <div className="room-focus">
           <p className="presence-key">
             <span>
@@ -328,6 +330,20 @@ export function TableRoom() {
                   >
                     {selected.canInvite ? "Stop them inviting" : "Let them invite"}
                   </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      const next = !selected.canNotice;
+                      void run(
+                        () => backend.setNoticePrivilege(table.id, selected.uid, next),
+                        next ? `${selected.displayName} can email.` : `${selected.displayName} can't email now.`,
+                      );
+                    }}
+                  >
+                    {selected.canNotice ? "Stop them emailing" : "Let them email"}
+                  </button>
                 </div>
               ) : null}
             </div>
@@ -335,8 +351,17 @@ export function TableRoom() {
         </div>
 
         {panel ? (
-          <aside className="room-side" aria-label="Table tools">
+          <aside className={`room-side${sideCollapsed ? " collapsed" : ""}`} aria-label="Table tools">
             <div className="room-side-head">
+              <button
+                type="button"
+                className="side-toggle"
+                aria-expanded={!sideCollapsed}
+                aria-label={sideCollapsed ? "Show panel" : "Hide panel"}
+                onClick={() => setSideCollapsed((collapsed) => !collapsed)}
+              >
+                {sideCollapsed ? "›" : "‹"}
+              </button>
               <strong>
                 {panel === "seat" ? "Your seat" : panel === "notices" ? "Notices" : "More"}
               </strong>
@@ -417,6 +442,8 @@ export function TableRoom() {
 
             {panel === "notices" ? (
               <div className="stack">
+                {canSendNotice(me.role, me.canNotice) ? (
+                <>
                 <p className="muted">Email everyone here who left an address.</p>
                 <p className="muted">
                   {recipientReady === 0
@@ -469,6 +496,10 @@ export function TableRoom() {
                     Send notice
                   </button>
                 </form>
+                </>
+                ) : (
+                  <p className="muted">Only the owner can email this table.</p>
+                )}
                 {notices.length > 0 ? (
                   <div className="stack notice-list">
                     <h3>Recent notices</h3>

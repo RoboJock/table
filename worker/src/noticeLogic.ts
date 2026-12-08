@@ -3,6 +3,8 @@ export type MemberEmailRow = {
   email?: string | null;
   displayName?: string | null;
   noticesMuted?: boolean;
+  role?: string | null;
+  canNotice?: boolean;
 };
 
 export function cleanEmail(email: string): string {

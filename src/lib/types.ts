@@ -39,6 +39,8 @@ export type MemberDoc = {
   noticesMuted: boolean;
   /** Owner can turn this on so this person may invite their own friends. */
   canInvite: boolean;
+  /** Owner can turn this on so this person may email the table. */
+  canNotice: boolean;
   /** Cropped jpeg data URL copied from the account, or empty. */
   photo: string;
   joinedAt: number;

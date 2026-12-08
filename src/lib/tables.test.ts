@@ -72,6 +72,7 @@ describe("table helpers", () => {
       email: "ada@example.com",
       noticesMuted: false,
       canInvite: false,
+      canNotice: false,
       photo: "",
       joinedAt: 11,
     });
@@ -82,7 +83,9 @@ describe("table helpers", () => {
     assert.equal(canEditSeat("a", "b"), false);
     assert.equal(canManageTable("owner"), true);
     assert.equal(canManageTable("member"), false);
-    assert.equal(canSendNotice("member"), true);
+    assert.equal(canSendNotice("owner"), true);
+    assert.equal(canSendNotice("member"), false);
+    assert.equal(canSendNotice("member", true), true);
     assert.equal(canSendNotice(null), false);
   });
 
