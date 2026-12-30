@@ -19,12 +19,12 @@
 
 [data-theme="dark"] {
   --ink: #e7eee9;
-  --muted: #9aada2;
-  --line: #2c3b34;
-  --paper: #0f1713;
-  --panel: #16211c;
-  --field: #16211c;
-  --field-line: #2c3b34;
+  --muted: #b4c4ba;
+  --line: #3d5248;
+  --paper: #1c2822;
+  --panel: #27362f;
+  --field: #27362f;
+  --field-line: #3d5248;
   --spruce: #6fbf9a;
   --spruce-deep: #9fd9bd;
   --mark-table: #3a342f;
@@ -676,6 +676,20 @@ input[type="file"] {
 
 .login-form > button[type="submit"] {
   margin-top: 0.25rem;
+}
+
+.forgot-password {
+  background: transparent;
+  color: var(--spruce-deep);
+  border: 0;
+  padding: 0.15rem 0.35rem;
+  font-size: 0.9rem;
+}
+
+.forgot-password:hover,
+.forgot-password:focus-visible {
+  color: var(--ink);
+  background: transparent;
 }
 
 .compact-page.stack {

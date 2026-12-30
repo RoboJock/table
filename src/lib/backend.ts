@@ -9,6 +9,7 @@ import {
   initializeAuth,
   onAuthStateChanged,
   reauthenticateWithCredential,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
   updatePassword,
@@ -131,6 +132,7 @@ export type Backend = {
   watchConnection(listener: (state: ConnectionState) => void): Unsubscribe | (() => void);
   register(email: string, password: string, name: string): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
+  resetPassword(email: string): Promise<void>;
   signOut(): Promise<void>;
   listOwnedTables(): Promise<TableDoc[]>;
   peekTable(tableId: string): Promise<TableDoc>;
@@ -243,6 +245,7 @@ function friendly(error: unknown): Error {
     "auth/wrong-password": "That password doesn't match.",
     "auth/requires-recent-login": "Sign in again, then try that.",
     "auth/invalid-email": "That email doesn't look right.",
+    "auth/missing-email": "Enter your email first.",
     "auth/weak-password": "Use at least 8 characters.",
     "auth/too-many-requests": "Too many tries. Wait a minute.",
     "permission-denied": "You can't do that.",
@@ -665,6 +668,9 @@ function notConfiguredBackend(): Backend {
     async signIn() {
       missing();
     },
+    async resetPassword() {
+      missing();
+    },
     async signOut() {
       return;
     },
@@ -924,6 +930,19 @@ export function createBackend(): Backend {
         const { auth: current } = services();
         await signInWithEmailAndPassword(current, email.trim(), password);
       } catch (error) {
+        throw friendly(error);
+      }
+    },
+    async resetPassword(email) {
+      const address = email.trim();
+      if (!address) throw new Error("Enter your email first.");
+      try {
+        const { auth: current } = services();
+        await sendPasswordResetEmail(current, address);
+      } catch (error) {
+        const code = typeof error === "object" && error && "code" in error ? String(error.code) : "";
+        // Same reply either way, so this does not say whether the email has an account.
+        if (code === "auth/user-not-found") return;
         throw friendly(error);
       }
     },

@@ -162,6 +162,29 @@ export function LoginForm() {
           <button type="submit" disabled={busy || !backend.configured}>
             {mode === "create" ? "Create account" : "Sign in"}
           </button>
+          {mode === "signin" ? (
+            <button
+              type="button"
+              className="forgot-password"
+              disabled={busy || !backend.configured}
+              onClick={() => {
+                void (async () => {
+                  setBusy(true);
+                  setMessage("");
+                  try {
+                    await backend.resetPassword(email);
+                    setMessage("Check your email for a reset link.");
+                  } catch (error) {
+                    setMessage(error instanceof Error ? error.message : "Couldn't send the reset email.");
+                  } finally {
+                    setBusy(false);
+                  }
+                })();
+              }}
+            >
+              Forgot Password?
+            </button>
+          ) : null}
         </form>
         {message ? (
           <p className="status" role="status">
