@@ -20,11 +20,11 @@
 [data-theme="dark"] {
   --ink: #d5e0d9;
   --muted: #9aada2;
-  --line: #31443b;
-  --paper: #192620;
-  --panel: #24332c;
-  --field: #24332c;
-  --field-line: #31443b;
+  --line: #2c3d35;
+  --paper: #141e1a;
+  --panel: #1e2b25;
+  --field: #1e2b25;
+  --field-line: #2c3d35;
   --spruce: #62b08e;
   --spruce-deep: #86c9a8;
   --mark-table: #3a342f;
@@ -115,7 +115,15 @@ button {
 }
 
 .brand span {
-  color: var(--spruce);
+  color: #3d8a68;
+}
+
+.brand .table-mark .chair {
+  fill: #b5a090;
+}
+
+.brand .table-mark .table-top {
+  fill: #3a342f;
 }
 
 .topbar nav {
