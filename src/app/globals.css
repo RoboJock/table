@@ -18,19 +18,19 @@
 }
 
 [data-theme="dark"] {
-  --ink: #e7eee9;
-  --muted: #b4c4ba;
-  --line: #3d5248;
-  --paper: #1c2822;
-  --panel: #27362f;
-  --field: #27362f;
-  --field-line: #3d5248;
-  --spruce: #6fbf9a;
-  --spruce-deep: #9fd9bd;
+  --ink: #d5e0d9;
+  --muted: #9aada2;
+  --line: #31443b;
+  --paper: #192620;
+  --panel: #24332c;
+  --field: #24332c;
+  --field-line: #31443b;
+  --spruce: #62b08e;
+  --spruce-deep: #86c9a8;
   --mark-table: #3a342f;
   --mark-seat: #b5a090;
   --danger: #e07a7a;
-  --focus: #7dcfb0;
+  --focus: #74c4a4;
   --shadow: color-mix(in srgb, black 35%, transparent);
   color-scheme: dark;
 }
