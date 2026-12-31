@@ -115,15 +115,7 @@ button {
 }
 
 .brand span {
-  color: #3d8a68;
-}
-
-.brand .table-mark .chair {
-  fill: #b5a090;
-}
-
-.brand .table-mark .table-top {
-  fill: #3a342f;
+  color: var(--spruce);
 }
 
 .topbar nav {
@@ -998,11 +990,11 @@ input[type="file"] {
 }
 
 .table-mark .chair {
-  fill: var(--mark-seat);
+  fill: #b5a090;
 }
 
 .table-mark .table-top {
-  fill: var(--mark-table);
+  fill: #3a342f;
 }
 
 .seat-table .table-shadow {
